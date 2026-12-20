@@ -173,13 +173,38 @@ def register(request: UserCreate, db: Session = Depends(get_db)):
         is_active=True,
         email_verified=False,
     )
+    # db.add(user)
+    # record_audit(db, "USER_REGISTERED", "USER", user.id, user.id, {"role": user.role})
+    # token = create_email_verification_token(user.email)
+    # if not enqueue_verification_email(db, user, token):
+    #     db.rollback()
+    #     raise HTTPException(status_code=503, detail="The verification email could not be queued")
+    # db.commit()
+    
+    
     db.add(user)
-    record_audit(db, "USER_REGISTERED", "USER", user.id, user.id, {"role": user.role})
+    db.flush()
+
+    record_audit(
+        db,
+        "USER_REGISTERED",
+        "USER",
+        user.id,
+        user.id,
+        {"role": user.role},
+    )
+
     token = create_email_verification_token(user.email)
+
     if not enqueue_verification_email(db, user, token):
         db.rollback()
-        raise HTTPException(status_code=503, detail="The verification email could not be queued")
+        raise HTTPException(
+            status_code=503,
+            detail="The verification email could not be queued",
+        )
+
     db.commit()
+
     return {"message": "Account created. Check your email to verify your address before signing in."}
 
 
