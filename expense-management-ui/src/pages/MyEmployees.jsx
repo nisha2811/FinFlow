@@ -1,284 +1,66 @@
 import { useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  Alert,
-  Snackbar,
-  Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Button,
-  Chip,
-  Box,
-  TextField,
-  InputAdornment,
-} from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
-import DashboardLayout from "../layouts/DashboardLayout";
-import Loader from "../components/Loader";
+import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
+import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
+import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
+import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
+import Groups2RoundedIcon from "@mui/icons-material/Groups2Rounded";
+import { useNavigate } from "react-router-dom";
 import api from "../api/api";
-import Pagination from "@mui/material/Pagination";
+import { UserAvatar } from "../components/Chips";
+import EmptyState from "../components/EmptyState";
+import PageHeader from "../components/PageHeader";
+import { CardSkeleton } from "../components/Skeletons";
+import Surface from "../components/Surface";
+import { Item, Stagger } from "../components/motion";
+import { useToast } from "../context/ToastContext";
+import { getErrorMessage } from "../utils/errors";
+import { saveBlob } from "../utils/download";
 
-function MyEmployees() {
-  const [employees, setEmployees] = useState([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const rowsPerPage = 10;
-  const [loading, setLoading] = useState(true);
+export default function MyEmployees() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [team, setTeam] = useState(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    api
-      .get("/auth/employees")
-      .then((response) => setEmployees(response.data || []))
-      .catch((requestError) => {
-        setError(
-          requestError?.response?.data?.detail || "Unable to load employees",
-        );
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  useEffect(() => { api.get("/auth/team").then((r) => setTeam(r.data)).catch((e) => setError(getErrorMessage(e))); }, []);
+  const exportXlsx = async () => { try { saveBlob((await api.get("/auth/employees/export", { responseType: "blob" })).data, "my-team.xlsx"); } catch (e) { toast.error(getErrorMessage(e, "Export failed")); } };
 
-  if (loading) {
-    return (
-      <DashboardLayout
-        title="My Team"
-        subtitle="View your assigned employee team."
-      >
-        <Loader />
-      </DashboardLayout>
-    );
-  }
-
-  const filteredEmployees = employees.filter((employee) =>
-    `${employee.name} ${employee.email} ${employee.role}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-  const paginatedEmployees = filteredEmployees.slice(
-    (page - 1) * rowsPerPage,
-    page * rowsPerPage,
-  );
-
-  const exportExcel = async () => {
-    try {
-      const response = await api.get("/auth/employees/export", {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "my-employees.xlsx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (requestError) {
-      setError("Export failed");
-    }
-  };
+  if (error) return <Alert severity="error">{error}</Alert>;
+  const members = team?.employees || [];
+  const capacity = team?.capacity || 10;
 
   return (
-    <DashboardLayout
-      title="Employees Registry"
-      subtitle="View your assigned employee team."
-    >
-      <Card
-        sx={{
-          borderRadius: "28px",
-          background: "rgba(255,255,255,0.95)",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.08)",
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              mb: 4,
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
-          >
-            <TextField
-              fullWidth
-              placeholder="Search employee..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              sx={{
-                flex: 2,
-                minWidth: "200px",
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "16px",
-                  background: "#F8FAFC",
-                },
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon sx={{ color: "#2D6A4F" }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
-            <Button
-              variant="outlined"
-              onClick={() => {
-                setSearch("");
-                setPage(1);
-              }}
-              sx={{
-                height: "56px",
-                borderRadius: "16px",
-                borderColor: "#2D6A4F",
-                color: "#2D6A4F",
-                fontWeight: 600,
-                "&:hover": {
-                  background: "#D8F3DC",
-                  borderColor: "#1B4332",
-                },
-              }}
-            >
-              Clear Filters
-            </Button>
-            <Button
-              variant="contained"
-              onClick={exportExcel}
-              sx={{
-                height: "56px",
-                borderRadius: "16px",
-                background: "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                fontWeight: 600,
-              }}
-            >
-              Export Excel
-            </Button>
-          </Box>
-
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-
-          <Table sx={{ minWidth: 120 }}>
-            <TableHead
-              sx={{
-                background: "linear-gradient(135deg,#1B4332,#2D6A4F)",
-              }}
-            >
-              <TableRow>
-                <TableCell
-                  sx={{
-                    color: "#fff",
-                    fontWeight: 700,
-                  }}
-                >
-                  Employee
-                </TableCell>
-                <TableCell
-                  sx={{
-                    color: "#fff",
-                    fontWeight: 700,
-                  }}
-                >
-                  Email ID
-                </TableCell>
-                <TableCell
-                  sx={{
-                    color: "#fff",
-                    fontWeight: 700,
-                  }}
-                >
-                  Access
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {paginatedEmployees.map((employee) => (
-                <TableRow
-                  key={employee.id}
-                  hover
-                  sx={{
-                    "&:hover": {
-                      background: "rgba(82,183,136,0.08)",
-                    },
-                  }}
-                >
-                  <TableCell>
-                    <Typography fontWeight={700}>{employee.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      ID: {employee.id}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>{employee.email}</TableCell>
-                  <TableCell>
-                    <Chip
-                      icon={<PeopleAltIcon />}
-                      label="Read only"
-                      size="small"
-                      sx={{
-                        background: "#2D6A4F",
-                        borderRadius: "12px",
-                        color: "white",
-                        textTransform: "none",
-                        "& .MuiChip-label": {
-                          color: "white",
-                        },
-                        "& .MuiChip-icon": {
-                          color: "white",
-                        },
-                        "&:hover": {
-                          background: "#1B4332",
-                        },
-                      }}
-                    />
-                  </TableCell>
-                </TableRow>
+    <Stagger sx={{ display: "grid", gap: 3 }}>
+      <PageHeader icon={PeopleAltRoundedIcon} title="My team" subtitle="The employees who report to you." actions={<Button variant="outlined" startIcon={<DownloadRoundedIcon />} onClick={exportXlsx} disabled={!members.length}>Export</Button>} />
+      {!team ? <CardSkeleton height={200} /> : (
+        <>
+          <Item>
+            <Surface sx={{ p: 3, display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+              <Box sx={{ flex: 1, minWidth: 220 }}>
+                <Typography variant="overline" color="text.secondary">Team capacity</Typography>
+                <Typography variant="h4">{members.length} <Typography component="span" color="text.secondary" variant="h6">/ {capacity}</Typography></Typography>
+                <LinearProgress variant="determinate" value={(members.length / capacity) * 100} sx={{ mt: 1.5 }} />
+              </Box>
+              <Groups2RoundedIcon sx={{ fontSize: 56, color: "primary.main", opacity: 0.35 }} />
+            </Surface>
+          </Item>
+          {members.length === 0 ? (
+            <Surface><EmptyState icon={PeopleAltRoundedIcon} title="No team members yet" description="Ask an administrator to assign employees to you." /></Surface>
+          ) : (
+            <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", xl: "repeat(3, 1fr)" } }}>
+              {members.map((m) => (
+                <Item key={m.id}>
+                  <Surface interactive onClick={() => navigate(`/approvals?employee_id=${m.id}`)} sx={{ p: 2.5, display: "flex", alignItems: "center", gap: 2 }}>
+                    <UserAvatar name={m.name} size={50} />
+                    <Box sx={{ minWidth: 0, flex: 1 }}><Typography noWrap sx={{ fontWeight: 700 }}>{m.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{m.email}</Typography></Box>
+                    <ReceiptLongRoundedIcon color="primary" />
+                  </Surface>
+                </Item>
               ))}
-              {filteredEmployees.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4}>
-                    <Alert severity="info">
-                      No assigned employees match your search.
-                    </Alert>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-          {filteredEmployees.length > 0 && (
-            <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-              <Pagination
-                page={page}
-                count={Math.ceil(filteredEmployees.length / rowsPerPage)}
-                onChange={(event, value) => setPage(value)}
-                sx={{
-                  "& .MuiPaginationItem-root": {
-                    color: "#1B4332",
-                    fontWeight: 600,
-                    borderRadius: "12px",
-                  },
-                  "& .Mui-selected": {
-                    background:
-                      "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                    color: "#fff",
-                  },
-                }}
-              />
             </Box>
           )}
-        </CardContent>
-      </Card>
-    </DashboardLayout>
+        </>
+      )}
+    </Stagger>
   );
 }
-
-export default MyEmployees;

@@ -1,23 +1,13 @@
-import {
- Navigate
-}
-from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import LoadingScreen from "./LoadingScreen";
 
-function ProtectedRoute({
-    children,
-    allowedRoles,
-}) {
-        const token = localStorage.getItem("token");
-        if (!token) 
-        {
-            return (
-                <Navigate to="/" />
-            );
-        }
-        if (allowedRoles && !allowedRoles.includes(localStorage.getItem("role"))) {
-            return <Navigate to="/dashboard" replace />;
-        }
-        return children;
-}
+export default function ProtectedRoute({ children, allowedRoles }) {
+  const { isAuthenticated, loading, role } = useAuth();
+  const location = useLocation();
 
-export default ProtectedRoute;
+  if (loading) return <LoadingScreen />;
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (allowedRoles && !allowedRoles.includes(role)) return <Navigate to="/dashboard" replace />;
+  return children;
+}

@@ -1,403 +1,117 @@
-import { useEffect, useState } from "react";
-
-import {
-  Card,
-  CardContent,
-  Alert,
-  FormControl,
-  InputLabel,
-  Select,
-  Snackbar,
-  Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Button,
-  Chip,
-  Box,
-  TextField,
-  MenuItem,
-  InputAdornment,
-} from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import DashboardLayout from "../layouts/DashboardLayout";
-import Loader from "../components/Loader";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Box, Button, IconButton, LinearProgress, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
+import Groups2RoundedIcon from "@mui/icons-material/Groups2Rounded";
+import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
+import LinkOffRoundedIcon from "@mui/icons-material/LinkOffRounded";
+import PersonSearchRoundedIcon from "@mui/icons-material/PersonSearchRounded";
+import { AnimatePresence, motion } from "framer-motion";
 import api from "../api/api";
-import Pagination from "@mui/material/Pagination";
+import { UserAvatar } from "../components/Chips";
+import EmptyState from "../components/EmptyState";
+import PageHeader from "../components/PageHeader";
+import { CardSkeleton } from "../components/Skeletons";
+import Surface from "../components/Surface";
+import { Item, Stagger } from "../components/motion";
+import { useToast } from "../context/ToastContext";
+import { getErrorMessage } from "../utils/errors";
+import { MAX_TEAM_SIZE } from "../utils/constants";
+import { saveBlob } from "../utils/download";
 
-function TeamAssignments() {
-  const [users, setUsers] = useState([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const rowsPerPage = 10;
-  const [loading, setLoading] = useState(true);
-  const [assignmentLoading, setAssignmentLoading] = useState(false);
-  const [message, setMessage] = useState({
-    open: false,
-    text: "",
-    severity: "success",
-  });
+export default function TeamAssignments() {
+  const toast = useToast();
+  const [users, setUsers] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(null);
 
-  useEffect(() => {
-    api
-      .get("/auth/users")
-      .then((response) => setUsers(response.data))
-      .catch((error) =>
-        setMessage({
-          open: true,
-          text: error?.response?.data?.detail || "Unable to load users",
-          severity: "error",
-        }),
-      )
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try { setUsers((await api.get("/auth/users", { params: { is_active: true } })).data); setError(""); }
+    catch (e) { setError(getErrorMessage(e, "Could not load users")); }
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const managers = users.filter((user) => user.role === "MANAGER");
-  const employees = users.filter((user) => user.role === "EMPLOYEE");
-  const filteredEmployees = employees.filter((employee) => {
-    const manager = managers.find((user) => user.id === employee.manager_id);
-    const text =
-      `${employee.name} ${employee.email} ${manager?.name || "Unassigned"}`.toLowerCase();
-    return text.includes(search.toLowerCase());
-  });
-  const paginatedEmployees = filteredEmployees.slice(
-    (page - 1) * rowsPerPage,
-    page * rowsPerPage,
+  const { managers, unassigned, teams } = useMemo(() => {
+    const list = users || [];
+    const mgrs = list.filter((u) => u.role === "MANAGER");
+    const emps = list.filter((u) => u.role === "EMPLOYEE");
+    return { managers: mgrs, unassigned: emps.filter((e) => !e.manager_id), teams: Object.fromEntries(mgrs.map((m) => [m.id, emps.filter((e) => e.manager_id === m.id)])) };
+  }, [users]);
+
+  const assign = async (employee, managerId) => {
+    setBusy(employee.id);
+    try { await api.put(`/auth/employees/${employee.id}/manager`, { manager_id: managerId }); toast.success(`${employee.name} assigned`); await load(); }
+    catch (e) { toast.error(getErrorMessage(e)); }
+    finally { setBusy(null); }
+  };
+  const unassign = async (employee) => {
+    setBusy(employee.id);
+    try { await api.delete(`/auth/employees/${employee.id}/manager`); toast.success(`${employee.name} unassigned`); await load(); }
+    catch (e) { toast.error(getErrorMessage(e)); }
+    finally { setBusy(null); }
+  };
+  const exportXlsx = async () => {
+    try { saveBlob((await api.get("/auth/employees/export", { responseType: "blob" })).data, "employees.xlsx"); } catch (e) { toast.error(getErrorMessage(e, "Export failed")); }
+  };
+
+  const pick = (employee, label) => (
+    <TextField select size="small" label={label} value="" onChange={(e) => assign(employee, e.target.value)} disabled={busy === employee.id} sx={{ minWidth: 170 }}>
+      {managers.map((m) => <MenuItem key={m.id} value={m.id} disabled={(teams[m.id]?.length || 0) >= MAX_TEAM_SIZE && employee.manager_id !== m.id}>{m.name} ({teams[m.id]?.length || 0}/{MAX_TEAM_SIZE})</MenuItem>)}
+    </TextField>
   );
-
-  const getAssignmentStyles = (status) => {
-    switch (status) {
-      case "ASSIGNED":
-        return {
-          backgroundColor: "#D8F3DC",
-          color: "#166534",
-        };
-      case "UNASSIGNED":
-        return {
-          backgroundColor: "#FEF3C7",
-          color: "#92400E",
-        };
-      default:
-        return {
-          backgroundColor: "#F1F5F9",
-          color: "#475569",
-        };
-    }
-  };
-
-  const exportExcel = async () => {
-    try {
-      const response = await api.get("/auth/employees/export", {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "employee-assignments.xlsx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      setMessage({ open: true, text: "Export failed", severity: "error" });
-    }
-  };
-
-  const assignEmployee = async (employeeId, managerId) => {
-    if (!managerId) return;
-    try {
-      setAssignmentLoading(true);
-      await api.put(`/auth/employees/${employeeId}/manager`, {
-        manager_id: managerId,
-      });
-      setUsers((current) =>
-        current.map((user) =>
-          user.id === employeeId ? { ...user, manager_id: managerId } : user,
-        ),
-      );
-      setMessage({
-        open: true,
-        text: "Employee assigned successfully",
-        severity: "success",
-      });
-    } catch (error) {
-      setMessage({
-        open: true,
-        text: error?.response?.data?.detail || "Unable to assign employee",
-        severity: "error",
-      });
-    } finally {
-      setAssignmentLoading(false);
-    }
-  };
-
-  if (loading)
-    return (
-      <DashboardLayout title="Team Assignments">
-        <Loader />
-      </DashboardLayout>
-    );
 
   return (
-    <DashboardLayout
-      title="Workforce Mapping"
-      subtitle="View employees, managers and team ownership."
-    >
-      <Card
-        sx={{
-          borderRadius: "28px",
-          background: "rgba(255,255,255,0.95)",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.08)",
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              mb: 4,
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
-          >
-            <TextField
-              fullWidth
-              placeholder="Search employee or manager..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              sx={{
-                flex: 2,
-                minWidth: "100px",
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "16px",
-                  background: "#F8FAFC",
-                },
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon sx={{ color: "#2D6A4F" }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
-            <Button
-              variant="outlined"
-              onClick={() => {
-                setSearch("");
-                setPage(1);
-              }}
-              sx={{
-                height: "56px",
-                borderRadius: "16px",
-                borderColor: "#2D6A4F",
-                color: "#2D6A4F",
-                fontWeight: 600,
-                "&:hover": {
-                  background: "#D8F3DC",
-                  borderColor: "#1B4332",
-                },
-              }}
-            >
-              Clear Filters
-            </Button>
-            <Button
-              variant="contained"
-              onClick={exportExcel}
-              sx={{
-                height: "56px",
-                borderRadius: "16px",
-                background: "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                fontWeight: 600,
-              }}
-            >
-              Export Excel
-            </Button>
+    <Stagger sx={{ display: "grid", gap: 3 }}>
+      <PageHeader icon={Groups2RoundedIcon} title="Team mapping" subtitle={`Assign employees to managers (up to ${MAX_TEAM_SIZE} per manager).`} actions={<Button variant="outlined" startIcon={<DownloadRoundedIcon />} onClick={exportXlsx}>Export</Button>} />
+      {error && <Alert severity="error">{error}</Alert>}
+      {!users ? <CardSkeleton /> : (
+        <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", xl: "1fr 1.6fr" }, alignItems: "start" }}>
+          <Item>
+            <Surface sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ fontSize: "1.05rem", mb: 0.5 }}>Unassigned employees</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{unassigned.length ? `${unassigned.length} waiting for a manager` : "Everyone has a manager"}</Typography>
+              {unassigned.length === 0 ? <EmptyState compact icon={PersonSearchRoundedIcon} title="All assigned" /> : (
+                <Box sx={{ display: "grid", gap: 1.5 }}>
+                  <AnimatePresence>
+                    {unassigned.map((emp) => (
+                      <motion.div key={emp.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, borderRadius: 3, border: 1, borderColor: "divider", flexWrap: "wrap" }}>
+                          <UserAvatar name={emp.name} />
+                          <Box sx={{ flex: 1, minWidth: 140 }}><Typography noWrap sx={{ fontWeight: 600 }}>{emp.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{emp.email}</Typography></Box>
+                          {pick(emp, "Assign to")}
+                        </Box>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </Box>
+              )}
+            </Surface>
+          </Item>
+          <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr", xl: "1fr" } }}>
+            {managers.length === 0 && <EmptyState icon={Groups2RoundedIcon} title="No managers yet" description="Create a manager in User management first." />}
+            {managers.map((m) => {
+              const team = teams[m.id] || [];
+              return (
+                <Item key={m.id}>
+                  <Surface sx={{ p: 3 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2 }}>
+                      <UserAvatar name={m.name} size={44} />
+                      <Box sx={{ flex: 1, minWidth: 0 }}><Typography noWrap sx={{ fontWeight: 700 }}>{m.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{m.email}</Typography></Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{team.length}/{MAX_TEAM_SIZE}</Typography>
+                    </Box>
+                    <LinearProgress variant="determinate" value={(team.length / MAX_TEAM_SIZE) * 100} color={team.length >= MAX_TEAM_SIZE ? "warning" : "primary"} sx={{ mb: 2 }} />
+                    {team.length === 0 ? <Typography variant="body2" color="text.secondary">No team members yet.</Typography> : team.map((emp) => (
+                      <Box key={emp.id} sx={{ display: "flex", alignItems: "center", gap: 1.25, py: 0.75 }}>
+                        <UserAvatar name={emp.name} size={30} />
+                        <Typography variant="body2" noWrap sx={{ flex: 1, fontWeight: 500 }}>{emp.name}</Typography>
+                        <Tooltip title="Remove from team"><span><IconButton size="small" disabled={busy === emp.id} onClick={() => unassign(emp)}><LinkOffRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
+                      </Box>
+                    ))}
+                  </Surface>
+                </Item>
+              );
+            })}
           </Box>
-
-          {managers.length === 0 && (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              Create a manager account before assigning employees.
-            </Alert>
-          )}
-
-          <Box
-            sx={{
-              width: "100%",
-              overflowX: "auto",
-              "&::-webkit-scrollbar": {
-                height: "8px",
-              },
-
-              "&::-webkit-scrollbar-thumb": {
-                background: "#52B788",
-                borderRadius: "10px",
-              },
-
-              "&::-webkit-scrollbar-track": {
-                background: "#E9F5EC",
-              },
-            }}
-          >
-            <Table sx={{ minWidth: 850 }}>
-              <TableHead
-                sx={{
-                  background: "linear-gradient(135deg,#1B4332,#2D6A4F)",
-                }}
-              >
-                <TableRow>
-                  <TableCell
-                    sx={{
-                      color: "#fff",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Employee
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      color: "#fff",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Employee Email
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      color: "#fff",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Assigned Manager
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      color: "#fff",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Manager Email
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      color: "#fff",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Status
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {paginatedEmployees.map((employee) => {
-                  const manager = managers.find(
-                    (user) => user.id === employee.manager_id,
-                  );
-                  return (
-                    <TableRow
-                      key={employee.id}
-                      hover
-                      sx={{
-                        "&:hover": {
-                          background: "rgba(82,183,136,0.08)",
-                        },
-                      }}
-                    >
-                      <TableCell>{employee.name}</TableCell>
-                      <TableCell>{employee.email}</TableCell>
-                      <TableCell>
-                        <FormControl size="small" sx={{ minWidth: 220 }}>
-                          <InputLabel id={`manager-${employee.id}`}>
-                            Manager
-                          </InputLabel>
-                          <Select
-                            labelId={`manager-${employee.id}`}
-                            value={employee.manager_id || ""}
-                            label="Manager"
-                            onChange={(event) =>
-                              assignEmployee(employee.id, event.target.value)
-                            }
-                            disabled={
-                              assignmentLoading || managers.length === 0
-                            }
-                          >
-                            {managers.map((item) => (
-                              <MenuItem key={item.id} value={item.id}>
-                                {item.name}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      </TableCell>
-                      <TableCell>{manager?.email || "-"}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={manager ? "Assigned" : "Unassigned"}
-                          size="small"
-                          sx={{
-                            fontWeight: 700,
-                            ...getAssignmentStyles(
-                              manager ? "ASSIGNED" : "UNASSIGNED",
-                            ),
-                          }}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {filteredEmployees.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5}>
-                      <Alert severity="info">
-                        No employees match your search.
-                      </Alert>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Box>
-          {filteredEmployees.length > 0 && (
-            <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-              <Pagination
-                page={page}
-                count={Math.ceil(filteredEmployees.length / rowsPerPage)}
-                onChange={(event, value) => setPage(value)}
-                sx={{
-                  "& .MuiPaginationItem-root": {
-                    color: "#1B4332",
-                    fontWeight: 600,
-                    borderRadius: "12px",
-                  },
-                  "& .Mui-selected": {
-                    background:
-                      "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                    color: "#fff",
-                  },
-                }}
-              />
-            </Box>
-          )}
-        </CardContent>
-      </Card>
-
-      <Snackbar
-        open={message.open}
-        autoHideDuration={3000}
-        onClose={() => setMessage((current) => ({ ...current, open: false }))}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-      >
-        <Alert severity={message.severity} variant="filled">
-          {message.text}
-        </Alert>
-      </Snackbar>
-    </DashboardLayout>
+        </Box>
+      )}
+    </Stagger>
   );
 }
-
-export default TeamAssignments;

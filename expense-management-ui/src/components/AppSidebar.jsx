@@ -1,213 +1,132 @@
-import { Link, useLocation } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Divider,
-} from "@mui/material";
-import DashboardIcon from "@mui/icons-material/Dashboard";
-import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
-import AddCircleIcon from "@mui/icons-material/AddCircle";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import FactCheckIcon from "@mui/icons-material/FactCheck";
-import Groups2Icon from "@mui/icons-material/Groups2";
-import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
-import Drawer from "@mui/material/Drawer";
+import { Box, Divider, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import DashboardRoundedIcon from "@mui/icons-material/SpaceDashboardRounded";
+import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
+import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
+import FactCheckRoundedIcon from "@mui/icons-material/FactCheckRounded";
+import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
+import Groups2RoundedIcon from "@mui/icons-material/Groups2Rounded";
+import InsightsRoundedIcon from "@mui/icons-material/InsightsRounded";
+import HistoryEduRoundedIcon from "@mui/icons-material/HistoryEduRounded";
+import ManageAccountsRoundedIcon from "@mui/icons-material/ManageAccountsRounded";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
+import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
+import FolderCopyRoundedIcon from "@mui/icons-material/FolderCopyRounded";
+import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
+import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
+import DeleteSweepRoundedIcon from "@mui/icons-material/DeleteSweepRounded";
+import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import { motion } from "framer-motion";
+import { NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { layout } from "../theme/tokens";
+import { UserAvatar } from "./Chips";
+import Logo from "./Logo";
+import { ROLE_LABELS } from "../utils/constants";
 
-function AppSidebar({ mobile = false, open = false, onClose }) 
-{
-  const role = localStorage.getItem("role");
-  const location = useLocation();
-  const menuItems = [{
-      text: role === "ADMIN" ? "Admin Dashboard" : role === "MANAGER" ? "Manager Dashboard" : "My Dashboard",
-      icon: <DashboardIcon />,
-      path: "/dashboard",
-    },
-  ];
-
-if (role === "EMPLOYEE") 
-{
-  menuItems.push(
-    {
-      text: "Expense Registry",
-      icon: <ReceiptLongIcon />,
-      path: "/expenses",
-    }, 
-  );
+function menuFor(role) {
+  const items = [{ label: "Dashboard", icon: DashboardRoundedIcon, to: "/dashboard" }];
+  if (role === "EMPLOYEE") items.push({ label: "My Expenses", icon: ReceiptLongRoundedIcon, to: "/expenses" });
+  if (role === "ADMIN" || role === "MANAGER") items.push({ label: "Approvals", icon: FactCheckRoundedIcon, to: "/approvals" });
+  items.push({ label: "New Expense", icon: AddCircleRoundedIcon, to: "/create-expense" });
+  items.push({ label: "Expense Reports", icon: FolderCopyRoundedIcon, to: "/expense-reports" });
+  items.push({ label: "Budgets", icon: AccountBalanceWalletRoundedIcon, to: "/budgets" });
+  items.push({ label: "Analytics", icon: InsightsRoundedIcon, to: "/reports" });
+  if (role === "MANAGER") items.push({ label: "My Team", icon: PeopleAltRoundedIcon, to: "/my-employees" });
+  if (role === "ADMIN") {
+    items.push({ label: "Reimbursements", icon: PaymentsRoundedIcon, to: "/payments" });
+    items.push({ label: "Users", icon: PeopleAltRoundedIcon, to: "/user-management" });
+    items.push({ label: "Team Mapping", icon: Groups2RoundedIcon, to: "/team-assignments" });
+    items.push({ label: "Audit Log", icon: HistoryEduRoundedIcon, to: "/audit-logs" });
+    items.push({ label: "Trash", icon: DeleteSweepRoundedIcon, to: "/trash" });
+    items.push({ label: "Settings", icon: SettingsRoundedIcon, to: "/settings" });
+  }
+  items.push({ label: "Profile", icon: ManageAccountsRoundedIcon, to: "/profile" });
+  return items;
 }
 
-if (role === "ADMIN" || role === "MANAGER") 
-{
-  menuItems.push({
-    text: "Approvals Registry",
-    icon: <FactCheckIcon />,
-    path: "/approvals",
-  });
-}
-
-if (role === "ADMIN")
-{
-  menuItems.push(
-    {
-      text: "User Management",
-      icon: <PeopleAltIcon />,
-      path: "/user-management",
-    },
-    {
-      text: "Workforce Mapping",
-      icon: <Groups2Icon />,
-      path: "/team-assignments",
-    },
-  );
-}
-
-if (role === "MANAGER")
-{
-  menuItems.push({
-    text: " Employees Registry",
-    icon: <PeopleAltIcon />,
-    path: "/my-employees",
-  });
-}
-
-menuItems.push({
-  text: "Create Expense",
-  icon: <AddCircleIcon />,
-  path: "/create-expense",
-}),
-
-menuItems.push({
-  text: "User Profile",
-  icon: <AccountCircleIcon />,
-  path: "/profile",
-});
-
-return (
-    <Drawer
-      variant={mobile ? "temporary" : "permanent"}
-      open={mobile ? open : true}
-      onClose={onClose}
-      ModalProps={{ keepMounted: true }}
+function NavItem({ item, collapsed, onNavigate }) {
+  const { pathname } = useLocation();
+  const active = pathname === item.to || (item.to !== "/dashboard" && pathname.startsWith(item.to + "/"));
+  const Icon = item.icon;
+  const link = (
+    <Box
+      component={NavLink}
+      to={item.to}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
       sx={{
-        "& .MuiDrawer-paper": {
-          width: "280px",
-          minHeight: "100vh",
-          backgroundColor: "#1B4332",
-          backgroundImage: "linear-gradient(180deg,#1B4332,#2D6A4F,#40916C)",
-          color: "#FFFFFF",
-          boxSizing: "border-box",
-        },
-      }}
-      PaperProps={{
-        sx: {
-          width: "280px",
-          minHeight: "100vh",
-          backgroundColor: "#1B4332",
-          backgroundImage: "linear-gradient(180deg,#1B4332,#2D6A4F,#40916C)",
-          color: "#FFFFFF",
-          padding: "24px",
-          boxSizing: "border-box",
-          position: "relative",
-          boxShadow: "4px 0 20px rgba(0,0,0,0.15)",
-        },
+        position: "relative", display: "flex", alignItems: "center", gap: 1.5, px: collapsed ? 0 : 1.75, py: 1.2, mb: 0.5, borderRadius: 1,
+        justifyContent: collapsed ? "center" : "flex-start", textDecoration: "none", fontWeight: 600, fontSize: 14.5,
+        color: active ? "primary.main" : "text.secondary", transition: "color .2s, background-color .2s",
+        "&:hover": { color: "text.primary", bgcolor: "action.hover" },
       }}
     >
-      <Box mb={4}>
-        <Typography
-          sx={{
-            fontSize: "32px",
-            fontWeight: 800,
-            color: "#D8F3DC",
-            lineHeight: 1,
-            paddingLeft: "24px",
-            paddingTop: "24px",
-          }}
-        >
-          FinFlow
-        </Typography>
+      {active && (
+        <motion.div layoutId="nav-active" transition={{ type: "spring", stiffness: 420, damping: 36 }} style={{ position: "absolute", inset: 0, borderRadius: 10, zIndex: 0 }}>
+          <Box sx={{ width: "100%", height: "100%", borderRadius: 1, bgcolor: (t) => alpha(t.palette.primary.main, 0.12), border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.25)}` }} />
+        </motion.div>
+      )}
+      <Icon sx={{ fontSize: 22, position: "relative", zIndex: 1 }} />
+      {!collapsed && <Box component="span" sx={{ position: "relative", zIndex: 1, whiteSpace: "nowrap" }}>{item.label}</Box>}
+    </Box>
+  );
+  return collapsed ? <Tooltip title={item.label} placement="right">{link}</Tooltip> : link;
+}
 
-        <Typography
-          sx={{
-            fontSize: "15px",
-            color: "#B7E4C7",
-            mt: 0.5,
-            paddingLeft: "24px",
-          }}
-        >
-          Expense Management Suite
-        </Typography>
+function SidebarBody({ collapsed, onToggle, onNavigate, showToggle }) {
+  const { user, role, logout } = useAuth();
+  return (
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", p: 2 }}>
+      <Box sx={{ px: collapsed ? 0 : 0.5, py: 1, mb: 2, display: "flex", justifyContent: collapsed ? "center" : "space-between", alignItems: "center" }}>
+        <Logo size={collapsed ? 44 : 42} collapsed={collapsed} />
       </Box>
-      
-      <br></br>
-      
-      <Divider
-        sx={{
-          borderColor:"rgba(255,255,255,0.15)",
-          mb: 3,
-        }}
-      />
-
-      <Box
-        display="flex"
-        flexDirection="column"
-        gap={1}
-      >
-        {menuItems.map((item) => {
-          const active =
-            location.pathname === item.path;
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              onClick={mobile ? onClose : undefined}
-              style={{
-                textDecoration: "none",
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 2,
-                  padding: "12px 16px",
-                  borderRadius: "14px",
-                  color: "#FFFFFF",
-                  background: active ? "rgba(255,255,255,0.18)" : "transparent",
-                  transition: "0.3s ease",
-                  "&:hover": {
-                    background: "rgba(255,255,255,0.12)",
-                  },
-                }}
-              >
-                {item.icon}
-                <Typography fontWeight={500} sx={{ color: "#FFFFFF" }}>
-                  {item.text}
-                </Typography>
-              </Box>
-            </Link>
-          );
-        })}
+      <Typography variant="overline" color="text.disabled" sx={{ px: 1.75, mb: 1, display: collapsed ? "none" : "block", fontSize: 10.5 }}>Workspace</Typography>
+      <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", mx: -0.5, px: 0.5 }}>
+        {menuFor(role).map((item) => <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
       </Box>
-
-      <Box
-        sx={{
-          position: "absolute",
-          bottom: 20,
-          left: 0,
-          width: "100%",
-          textAlign: "center",
-        }}
-      >
-        <Typography
-          sx={{
-            fontSize: "11px",
-            color: "rgba(255,255,255,0.6)",
-          }}
-        >
-          FinFlow v1.0
-        </Typography>
+      <Divider sx={{ my: 1.5 }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, p: collapsed ? 0.5 : 1, justifyContent: collapsed ? "center" : "flex-start" }}>
+        <UserAvatar name={user?.name} size={40} />
+        {!collapsed && (
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography noWrap sx={{ fontWeight: 700, fontSize: 14 }}>{user?.name}</Typography>
+            <Typography noWrap variant="caption" color="text.secondary">{ROLE_LABELS[role]}</Typography>
+          </Box>
+        )}
+        <Tooltip title="Sign out" placement={collapsed ? "right" : "top"}>
+          <IconButton aria-label="Sign out" onClick={logout} size="small" sx={{ color: "text.secondary", "&:hover": { color: "error.main", bgcolor: (t) => alpha(t.palette.error.main, 0.1) } }}>
+            <LogoutRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Box>
-    </Drawer>
+      {showToggle && (
+        <IconButton onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} size="small" sx={{ alignSelf: collapsed ? "center" : "flex-end", mt: 1, border: 1, borderColor: "divider" }}>
+          {collapsed ? <ChevronRightRoundedIcon fontSize="small" /> : <ChevronLeftRoundedIcon fontSize="small" />}
+        </IconButton>
+      )}
+    </Box>
   );
 }
 
-export default AppSidebar;
+export default function AppSidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
+  const width = collapsed ? layout.sidebarCollapsed : layout.sidebar;
+  return (
+    <>
+      <Box
+        component="aside"
+        sx={{
+          display: { xs: "none", lg: "block" }, position: "fixed", inset: "0 auto 0 0", width, zIndex: 1100,
+          transition: "width .3s cubic-bezier(.22,1,.36,1)", borderRight: 1, borderColor: "divider",
+          bgcolor: (t) => (t.custom.dark ? "rgba(14,20,44,.84)" : "rgba(255,255,255,.82)"), backdropFilter: "blur(18px)",
+        }}
+      >
+        <SidebarBody collapsed={collapsed} onToggle={onToggle} showToggle />
+      </Box>
+      <Drawer open={mobileOpen} onClose={onMobileClose} sx={{ display: { lg: "none" } }} slotProps={{ paper: { sx: { width: layout.sidebar, bgcolor: "background.paper", backgroundImage: "none" } } }}>
+        <SidebarBody collapsed={false} onNavigate={onMobileClose} />
+      </Drawer>
+    </>
+  );
+}

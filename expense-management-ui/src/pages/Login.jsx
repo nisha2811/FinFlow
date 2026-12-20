@@ -1,415 +1,89 @@
-//DONE
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Box,
-  Paper,
-  Typography,
-  TextField,
-  InputAdornment,
-  Button,
-  IconButton,
-  Checkbox,
-  FormControlLabel,
-  CircularProgress,
-  Snackbar,
-  Alert,
-} from "@mui/material";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, Typography } from "@mui/material";
+import EmailRoundedIcon from "@mui/icons-material/EmailRounded";
+import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/api";
+import AuthShell from "../components/AuthShell";
+import PasswordField from "../components/PasswordField";
+import { useAuth } from "../context/AuthContext";
+import { getErrorMessage } from "../utils/errors";
 
-function Login() {
+export default function Login() {
+  const { login, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [emailError, setEmailError] = useState("");
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: "",
-    severity: "success",
-  });
-  const login = async (e) => {
+  const [resending, setResending] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+
+  if (isAuthenticated && !loading) return <Navigate to="/dashboard" replace />;
+
+  const submit = async (e) => {
     e.preventDefault();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setEmailError("Please enter a valid email address");
-      return;
-    }
-    setEmailError("");
+    const next = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email address";
+    if (!password) next.password = "Enter your password";
+    setErrors(next);
+    setError("");
+    setVerificationSent(false);
+    if (Object.keys(next).length) return;
 
+    setLoading(true);
+    setVerificationSent(false);
     try {
-      setLoading(true);
-      const formData = new URLSearchParams();
-      formData.append("username", email);
-      formData.append("password", password);
-
-      const response = await api.post("/auth/login", formData);
-
-      localStorage.setItem("token", response.data.access_token);
-      localStorage.setItem("role", response.data.role);
-      localStorage.setItem("email", response.data.email);
-      localStorage.setItem("name", response.data.name);
-      setSnackbar({
-        open: true,
-        message: "Login successful!",
-        severity: "success",
-      });
-
-      setTimeout(() => {
-        window.location = "/dashboard";
-      }, 1500);
-    } catch (error) {
-      setSnackbar({
-        open: true,
-        message: "Invalid email or password",
-        severity: "error",
-      });
-    } finally {
+      await login(email, password);
+      const from = location.state?.from;
+      navigate(from && from !== "/" && !from.startsWith("/login") ? from : "/dashboard", { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to sign in. Please try again."));
       setLoading(false);
     }
   };
 
+  const resendVerification = async () => {
+    setResending(true);
+    try {
+      await api.post("/auth/resend-verification", { email: email.trim() });
+      setVerificationSent(true);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not resend the verification link."));
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        position: "relative",
-        overflow: "hidden",
-        background:
-          "linear-gradient(135deg, #081C15 0%, #1B4332 25%, #2D6A4F 50%, #40916C 75%, #52B788 100%)",
-      }}
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to manage your expenses and approvals."
+      footer={<Typography color="text.secondary">New to FinFlow? <MuiLink component={Link} to="/register" underline="hover" sx={{ fontWeight: 700 }}>Create an account</MuiLink></Typography>}
     >
-      <Box
-        sx={{
-          position: "absolute",
-          top: -120,
-          left: -100,
-          width: 450,
-          height: 450,
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.08)",
-          filter: "blur(80px)",
-        }}
-      />
-
-      <Box
-        sx={{
-          position: "absolute",
-          bottom: -150,
-          right: -100,
-          width: 500,
-          height: 500,
-          borderRadius: "50%",
-          background: "rgba(82,183,136,0.25)",
-          filter: "blur(90px)",
-        }}
-      />
-
-      <Box
-        sx={{
-          flex: 1,
-          display: {
-            xs: "none",
-            md: "flex",
-          },
-          flexDirection: "column",
-          justifyContent: "center",
-          pl: 10,
-          color: "white",
-          zIndex: 2,
-        }}
-      >
-        <Typography
-          variant="h2"
-          sx={{
-            fontWeight: 800,
-            lineHeight: 1,
-          }}
-        >
-          FinFlow
-        </Typography>
-
-        <Typography
-          sx={{
-            mt: 2,
-            fontSize: "24px",
-            color: "#D8F3DC",
-            fontWeight: 600,
-          }}
-        >
-          Expense Management Suite
-        </Typography>
-
-        <Typography
-          sx={{
-            mt: 3,
-            maxWidth: "500px",
-            opacity: 0.9,
-            lineHeight: 1.8,
-            fontSize: "16px",
-          }}
-        >
-          Streamline expense tracking, approvals, reporting and spending
-          insights through a single enterprise platform.
-        </Typography>
-      </Box>
-
-      <Box
-        sx={{
-          width: {
-            xs: "100%",
-            md: "600px",
-            paddingTop: 55,
-            paddingBottom: 15,
-          },
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          px: 3,
-          zIndex: 2,
-        }}
-      >
-        <Paper
-          elevation={0}
-          sx={{
-            width: "430px",
-            maxWidth: "100%",
-            borderRadius: "35px",
-            p: 5,
-            position: "relative",
-            background: "rgba(255,255,255,0.93)",
-            backdropFilter: "blur(12px)",
-            boxShadow: "0px 25px 70px rgba(0,0,0,0.25)",
-          }}
-        >
-          <Box
-            sx={{
-              position: "absolute",
-              top: "-45px",
-              left: "50%",
-              transform: "translateX(-50%)",
-              width: 90,
-              height: 90,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg,#1B4332,#52B788)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 10px 25px rgba(0,0,0,0.30)",
-            }}
+      <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.5 }}>
+        {error && (
+          <Alert
+            severity={verificationSent ? "success" : "error"}
+            role="alert"
+            action={/verify your email/i.test(error) && !verificationSent
+              ? <Button color="inherit" size="small" onClick={resendVerification} disabled={resending || !email.trim()}>{resending ? "Sending…" : "Resend link"}</Button>
+              : undefined}
           >
-            <AccountCircleIcon
-              sx={{
-                color: "#fff",
-                fontSize: 55,
-              }}
-            />
-          </Box>
-
-          <Box mt={5}>
-            <Typography
-              variant="h4"
-              align="center"
-              fontWeight="700"
-              color="#1B4332"
-              sx={{
-                paddingTop: 1.5,
-              }}
-            >
-              Sign In
-            </Typography>
-
-            <Typography
-              align="center"
-              sx={{
-                color: "#64748B",
-                mt: 1,
-                mb: 2,
-              }}
-            >
-              Access your workspace
-            </Typography>
-
-            <form onSubmit={login}>
-              <TextField
-                fullWidth
-                label="Email Address"
-                margin="normal"
-                value={email}
-                error={!!emailError}
-                helperText={emailError}
-                onChange={(e) => setEmail(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <EmailOutlinedIcon
-                        sx={{
-                          color: "#2D6A4F",
-                          fontSize: 24,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              />
-
-              <TextField
-                fullWidth
-                margin="normal"
-                label="Password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockOutlinedIcon
-                        sx={{
-                          color: "#2D6A4F",
-                          fontSize: 24,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                      >
-                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              />
-
-              <Box
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                mt={1}
-              >
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      sx={{
-                        color: "#2D6A4F",
-                      }}
-                    />
-                  }
-                  label="Remember Me"
-                />
-
-                <Typography
-                  component={Link}
-                  to="/forgot-password"
-                  sx={{
-                    color: "#2D6A4F",
-                    textDecoration: "none",
-                    fontWeight: 600,
-                    fontSize: "14px",
-                  }}
-                >
-                  Forgot Password?
-                </Typography>
-              </Box>
-
-              <Button
-                type="submit"
-                fullWidth
-                variant="contained"
-                disabled={loading}
-                sx={{
-                  mt: 1,
-                  py: 1,
-                  borderRadius: "14px",
-                  fontWeight: 700,
-                  fontSize: "15px",
-                  background: "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                  boxShadow: "0 10px 25px rgba(45,106,79,0.35)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg,#143A32,#245542,#40916C)",
-                  },
-                }}
-              >
-                {loading ? (
-                  <CircularProgress
-                    size={24}
-                    sx={{
-                      color: "#fff",
-                    }}
-                  />
-                ) : (
-                  "LOGIN"
-                )}
-              </Button>
-
-              <Typography textAlign="center" mt={3}>
-                <br></br>
-                <center>
-                  Don't have an account?{" "}
-                  <Link
-                    to="/register"
-                    style={{
-                      color: "#2D6A4F",
-                      fontWeight: 700,
-                      textDecoration: "none",
-                    }}
-                  >
-                    Register
-                  </Link>
-                </center>
-              </Typography>
-            </form>
-          </Box>
-        </Paper>
+            {verificationSent ? "If your account needs verification, a fresh link has been sent." : error}
+          </Alert>
+        )}
+        <TextField label="Email address" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => { setEmail(e.target.value); setVerificationSent(false); }} error={!!errors.email} helperText={errors.email} fullWidth slotProps={{ input: { endAdornment: <EmailRoundedIcon fontSize="small" sx={{ color: "text.disabled" }} /> } }} />
+        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={!!errors.password} helperText={errors.password} />
+        <Box sx={{ textAlign: "right", mt: -1 }}>
+          <MuiLink component={Link} to="/forgot-password" underline="hover" sx={{ fontWeight: 600, fontSize: 14 }}>Forgot password?</MuiLink>
+        </Box>
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={loading} endIcon={loading ? <CircularProgress size={18} color="inherit" /> : <LoginRoundedIcon />}>
+          {loading ? "Signing in…" : "Sign in"}
+        </Button>
       </Box>
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() =>
-          setSnackbar({
-            ...snackbar,
-            open: false,
-          })
-        }
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "left",
-        }}
-      >
-        <Alert
-          severity={snackbar.severity}
-          variant="filled"
-          sx={{
-            width: "100%",
-          }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+    </AuthShell>
   );
 }
-
-export default Login;

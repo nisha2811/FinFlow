@@ -4,6 +4,7 @@
 .env
 .env.*
 !.env.example
+!expense-management-ui/.env.example
 
 # =========================
 # Secrets and credentials
@@ -43,6 +44,8 @@ htmlcov/
 uploads/*
 !uploads/.gitkeep
 !uploads/receipts/
+!uploads/receipts/.gitkeep
+uploads/receipts/*
 !uploads/receipts/.gitkeep
 
 # =========================

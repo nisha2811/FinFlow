@@ -1,498 +1,78 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Box,
-  Paper,
-  Typography,
-  TextField,
-  InputAdornment,
-  Button,
-  IconButton,
-  Checkbox,
-  FormControlLabel,
-  CircularProgress,
-  Snackbar,
-  Alert,
-} from "@mui/material";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import MenuItem from "@mui/material/MenuItem";
+import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import SupervisorAccountRoundedIcon from "@mui/icons-material/SupervisorAccountRounded";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/api";
+import AuthShell from "../components/AuthShell";
+import PasswordField, { isStrongPassword } from "../components/PasswordField";
+import { useToast } from "../context/ToastContext";
+import { getErrorMessage } from "../utils/errors";
 
-function Register() {
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "",
-  });
-  const [showPassword, setShowPassword] = useState(false);
+const ROLES = [
+  { value: "EMPLOYEE", label: "Employee", text: "Submit and track expenses", icon: PersonRoundedIcon },
+  { value: "MANAGER", label: "Manager", text: "Review your team's expenses", icon: SupervisorAccountRoundedIcon },
+];
+
+export default function Register() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "", role: "EMPLOYEE" });
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "",
-  });
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: "",
-    severity: "success",
-  });
-
-  const registerUser = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    const validationErrors = {};
+    const next = {};
+    if (form.name.trim().length < 2) next.name = "Enter your full name";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address";
+    if (!isStrongPassword(form.password)) next.password = "Password does not meet all requirements";
+    if (form.confirm !== form.password) next.confirm = "Passwords do not match";
+    setErrors(next);
+    setError("");
+    if (Object.keys(next).length) return;
 
-    if (!form.name.trim()) {
-      validationErrors.name = "Name is required";
-    }
-    if (!form.email.trim()) {
-      validationErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      validationErrors.email = "Please enter a valid email address";
-    }
-    if (!form.password.trim()) {
-      validationErrors.password = "Password is required";
-    } else if (form.password.length < 8) {
-      validationErrors.password = "Password must be at least 8 characters";
-    } else if (!/(?=.*[A-Z])/.test(form.password)) {
-      validationErrors.password = "Password must contain one uppercase letter";
-    } else if (!/(?=.*[a-z])/.test(form.password)) {
-      validationErrors.password = "Password must contain one lowercase letter";
-    } else if (!/(?=.*\d)/.test(form.password)) {
-      validationErrors.password = "Password must contain one number";
-    } else if (!/[^A-Za-z0-9]/.test(form.password)) {
-      validationErrors.password = "Password must contain one special character";
-    }
-    if (!form.role) {
-      validationErrors.role = "Role is required";
-    }
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      setSnackbar({
-        open: true,
-        message: "Please fill all required fields",
-        severity: "error",
-      });
-      return;
-    }
-
-    setErrors({});
-
+    setLoading(true);
     try {
-      setLoading(true);
-      await api.post("/auth/register", form);
-      setSnackbar({
-        open: true,
-        message: "Registration successful!",
-        severity: "success",
-      });
-
-      setTimeout(() => {
-        window.location = "/";
-      }, 1500);
-    } catch (error) {
-      setSnackbar({
-        open: true,
-        message: error?.response?.data?.detail || "Registration failed",
-        severity: "error",
-      });
-    } finally {
+      await api.post("/auth/register", { name: form.name.trim(), email: form.email.trim(), password: form.password, role: form.role });
+      toast.success("Account created — check your email to verify your address before signing in.");
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err, "Registration failed"));
       setLoading(false);
     }
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        position: "relative",
-        overflow: "hidden",
-        background:
-          "linear-gradient(135deg,#081C15 0%,#1B4332 25%,#2D6A4F 50%,#40916C 75%,#52B788 100%)",
-      }}
+    <AuthShell
+      title="Create your account"
+      subtitle="Start tracking expenses in under a minute."
+      footer={<Typography color="text.secondary">Already registered? <MuiLink component={Link} to="/login" underline="hover" sx={{ fontWeight: 700 }}>Sign in</MuiLink></Typography>}
     >
-      <Box
-        sx={{
-          position: "absolute",
-          top: -120,
-          left: -100,
-          width: 450,
-          height: 450,
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.08)",
-          filter: "blur(80px)",
-        }}
-      />
-
-      <Box
-        sx={{
-          position: "absolute",
-          bottom: -150,
-          right: -100,
-          width: 500,
-          height: 500,
-          borderRadius: "50%",
-          background: "rgba(82,183,136,0.25)",
-          filter: "blur(90px)",
-        }}
-      />
-
-      <Box
-        sx={{
-          flex: 1,
-          display: {
-            xs: "none",
-            md: "flex",
-          },
-          flexDirection: "column",
-          justifyContent: "center",
-          pl: 10,
-          color: "white",
-          zIndex: 2,
-        }}
-      >
-        <Typography
-          variant="h2"
-          sx={{
-            fontWeight: 800,
-            lineHeight: 1,
-          }}
-        >
-          FinFlow
-        </Typography>
-
-        <Typography
-          sx={{
-            mt: 2,
-            fontSize: "24px",
-            color: "#D8F3DC",
-            fontWeight: 600,
-          }}
-        >
-          Expense Management Suite
-        </Typography>
-
-        <Typography
-          sx={{
-            mt: 3,
-            maxWidth: "500px",
-            opacity: 0.9,
-            lineHeight: 1.8,
-            fontSize: "16px",
-          }}
-        >
-          Streamline expense tracking, approvals, reporting and spending
-          insights through a single enterprise platform.
-        </Typography>
+      <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.25 }}>
+        {error && <Alert severity="error">{error}</Alert>}
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
+          {ROLES.map(({ value, label, text, icon: Icon }) => {
+            const active = form.role === value;
+            return (
+              <Box key={value} role="radio" aria-checked={active} tabIndex={0} onClick={() => setForm((f) => ({ ...f, role: value }))} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setForm((f) => ({ ...f, role: value }))}
+                sx={{ cursor: "pointer", p: 1.75, borderRadius: 4, border: "1.5px solid", borderColor: active ? "primary.main" : "divider", bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.09) : "transparent"), transition: "all .2s", "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: "none", boxShadow: (t) => t.custom.ring } }}>
+                <Icon sx={{ color: active ? "primary.main" : "text.secondary" }} />
+                <Typography sx={{ fontWeight: 700 }}>{label}</Typography>
+                <Typography variant="caption" color="text.secondary">{text}</Typography>
+              </Box>
+            );
+          })}
+        </Box>
+        <TextField label="Full name" autoComplete="name" value={form.name} onChange={set("name")} error={!!errors.name} helperText={errors.name} fullWidth />
+        <TextField label="Email address" type="email" autoComplete="email" value={form.email} onChange={set("email")} error={!!errors.email} helperText={errors.email} fullWidth />
+        <PasswordField strength label="Password" autoComplete="new-password" value={form.password} onChange={set("password")} error={!!errors.password} helperText={errors.password} />
+        <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={!!errors.confirm} helperText={errors.confirm} />
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={loading} startIcon={loading && <CircularProgress size={18} color="inherit" />}>{loading ? "Creating account…" : "Create account"}</Button>
       </Box>
-
-      <Box
-        sx={{
-          width: {
-            xs: "100%",
-            md: "600px",
-            paddingTop: 55,
-            paddingBottom: 15,
-          },
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          px: 3,
-          zIndex: 2,
-        }}
-      >
-        <Paper
-          elevation={0}
-          sx={{
-            width: "500px",
-            maxWidth: "100%",
-            borderRadius: "35px",
-            p: 5,
-            position: "relative",
-            background: "rgba(255,255,255,0.93)",
-            backdropFilter: "blur(12px)",
-            boxShadow: "0px 25px 70px rgba(0,0,0,0.25)",
-          }}
-        >
-          <Box
-            sx={{
-              position: "absolute",
-              top: "-45px",
-              left: "50%",
-              transform: "translateX(-50%)",
-              width: 90,
-              height: 90,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg,#1B4332,#52B788)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 10px 25px rgba(0,0,0,0.30)",
-            }}
-          >
-            <AccountCircleIcon
-              sx={{
-                color: "#fff",
-                fontSize: 55,
-              }}
-            />
-          </Box>
-
-          <Box mt={5}>
-            <Typography
-              variant="h4"
-              align="center"
-              fontWeight="700"
-              color="#1B4332"
-              sx={{
-                paddingTop: 1.5,
-              }}
-            >
-              Create Account
-            </Typography>
-
-            <Typography
-              align="center"
-              sx={{
-                color: "#64748B",
-                mt: 1,
-                mb: 2,
-              }}
-            >
-              Start managing expenses smarter
-            </Typography>
-
-            <form onSubmit={registerUser}>
-              <TextField
-                fullWidth
-                label="Name"
-                margin="normal"
-                value={form.name}
-                error={!!errors.name}
-                helperText={errors.name}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    name: e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <EmailOutlinedIcon
-                        sx={{
-                          color: "#2D6A4F",
-                          fontSize: 24,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              />
-
-              <TextField
-                fullWidth
-                label="Email Address"
-                margin="normal"
-                value={form.email}
-                error={!!errors.email}
-                helperText={errors.email}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    email: e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <EmailOutlinedIcon
-                        sx={{
-                          color: "#2D6A4F",
-                          fontSize: 24,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              />
-
-              <TextField
-                fullWidth
-                label="Password"
-                margin="normal"
-                error={!!errors.password}
-                helperText={errors.password}
-                type={showPassword ? "text" : "password"}
-                value={form.password}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    password: e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockOutlinedIcon
-                        sx={{
-                          color: "#2D6A4F",
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                      >
-                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              />
-
-              <Typography
-                variant="caption"
-                sx={{
-                  display: "block",
-                  mt: 1,
-                  paddingLeft: 3,
-                  color: "#64748B",
-                  lineHeight: 1.6,
-                }}
-              >
-                Password must contain:
-                <br />
-                • At least 8 characters
-                <br />
-                • One uppercase letter (A-Z)
-                <br />
-                • One lowercase letter (a-z)
-                <br />• One number (0-9)
-              </Typography>
-
-              <TextField
-                select
-                fullWidth
-                label="Role"
-                margin="normal"
-                error={!!errors.role}
-                helperText={errors.role}
-                value={form.role}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    role: e.target.value,
-                  })
-                }
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                    background: "#fff",
-                  },
-                }}
-              >
-                <MenuItem value="EMPLOYEE">EMPLOYEE</MenuItem>
-                <MenuItem value="MANAGER">MANAGER</MenuItem>
-              </TextField>
-
-              <Button
-                type="submit"
-                fullWidth
-                variant="contained"
-                sx={{
-                  mt: 3,
-                  py: 1.5,
-                  borderRadius: "14px",
-                  fontWeight: 700,
-                  fontSize: "15px",
-                  color: "#fff",
-                  background: "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                  boxShadow: "0 10px 25px rgba(45,106,79,0.35)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg,#143A32,#245542,#40916C)",
-                  },
-                }}
-              >
-                REGISTER
-              </Button>
-
-              <Typography textAlign="center" mt={3}>
-                <br></br>
-                <center>
-                  {" "}
-                  Already have an account?{" "}
-                  <Link
-                    to="/"
-                    style={{
-                      color: "#2D6A4F",
-                      fontWeight: 700,
-                      textDecoration: "none",
-                    }}
-                  >
-                    Login
-                  </Link>
-                </center>
-              </Typography>
-            </form>
-          </Box>
-        </Paper>
-      </Box>
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() =>
-          setSnackbar({
-            ...snackbar,
-            open: false,
-          })
-        }
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "left",
-        }}
-      >
-        <Alert
-          severity={snackbar.severity}
-          variant="filled"
-          sx={{
-            width: "100%",
-          }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+    </AuthShell>
   );
 }
-
-export default Register;

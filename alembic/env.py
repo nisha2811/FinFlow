@@ -9,13 +9,16 @@ from app.db.database import Base
 
 from app.models.user import User
 from app.models.expense import Expense
+from app.models.notification import Notification  # noqa: F401
+from app.models.misc import *  # noqa: F401,F403
+from app.models.audit_log import AuditLog  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL.replace("%", "%%")
+    (settings.DATABASE_URL_UNPOOLED or settings.DATABASE_URL).replace("%", "%%")
 )
 
 # Interpret the config file for Python logging.

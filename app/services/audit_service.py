@@ -3,6 +3,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.core.request_context import client_ip_var
 from app.models.audit_log import AuditLog
 
 
@@ -23,6 +24,6 @@ def record_audit(
             entity_id=entity_id,
             user_id=user_id,
             details=json.dumps(details or {}),
-            ip_address=ip_address,
+            ip_address=ip_address or client_ip_var.get(),
         )
     )

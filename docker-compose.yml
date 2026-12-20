@@ -1,25 +1,35 @@
-# services:
+# Optional local stack (PostgreSQL + API). No credentials live in this file:
+# every value is read from your git-ignored `.env` (see .env.example).
+# Add to .env:  POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+# and point DATABASE_URL at  postgresql://USER:PASSWORD@db:5432/DBNAME
+services:
+  db:
+    image: postgres:16
+    container_name: finflow-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
 
-#   db:
-#     image: postgres:16
+  backend:
+    build: .
+    container_name: finflow-api
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - receipts:/app/uploads/receipts
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"
 
-#     container_name: finflow-db
-
-#     environment:
-#       POSTGRES_DB: finflow
-#       POSTGRES_USER: postgres
-#       POSTGRES_PASSWORD: postgres
-
-#     ports:
-#       - "5432:5432"
-
-#     volumes:
-#       - postgres_data:/var/lib/postgresql/data
-
-#   backend:
-#     build: .
-
-#     container_name: finflow-api
-
-#     ports:
-    
+volumes:
+  postgres_data:
+  receipts:

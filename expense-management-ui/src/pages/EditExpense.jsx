@@ -1,306 +1,70 @@
-import { useState, useEffect } from "react";
-import {
-  Card,
-  CardContent,
-  Typography,
-  TextField,
-  Button,
-  Box,
-  MenuItem,
-  Snackbar,
-  Alert,
-  CircularProgress,
-} from "@mui/material";
-import {
-  ArrowBack,
-} from "@mui/icons-material";
-import {
-  useParams,
-  useNavigate,
-} from "react-router-dom";
-import DashboardLayout from "../layouts/DashboardLayout";
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, CircularProgress, Skeleton, Typography } from "@mui/material";
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
+import { useNavigate, useParams } from "react-router-dom";
 import api from "../api/api";
+import ExpenseFormFields, { validateExpense } from "../components/ExpenseFormFields";
+import FileDropzone from "../components/FileDropzone";
+import PageHeader from "../components/PageHeader";
+import Surface from "../components/Surface";
+import { Item, Stagger } from "../components/motion";
+import { useToast } from "../context/ToastContext";
+import { getErrorMessage } from "../utils/errors";
 
-function EditExpense()
-{
+export default function EditExpense() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
+  const toast = useToast();
+  const [form, setForm] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [existing, setExisting] = useState("");
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-      title: "",
-      amount: "",
-      category: "",
-      description: "",
-    });
-
-  const [snackbar, setSnackbar] = useState({
-      open: false,
-      message: "",
-      severity: "success",
-    });
 
   useEffect(() => {
-    loadExpense();
-  }, []);
+    api.get(`/expenses/${id}`).then(({ data }) => {
+      if (!data.can_edit) { toast.warning("This expense can no longer be edited"); return navigate(`/expense/${id}`, { replace: true }); }
+      setExisting(data.receipt_filename || "");
+      setForm({ title: data.title, amount: String(data.original_amount), currency: data.currency || "INR", category: data.category, expense_date: data.expense_date || "", description: data.description || "" });
+    }).catch((e) => setError(getErrorMessage(e, "Could not load expense")));
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadExpense = async () => {
-    try 
-    {
-      const response = await api.get(`/expenses/${id}`);
-      setForm({
-        title: response.data.title || "",
-        amount: response.data.amount || "",
-        category: response.data.category || "",
-        description: response.data.description || "",
-      });
-    } 
-    catch (error) 
-    {
-      console.error(error);
-      setSnackbar({
-        open: true,
-        message: "Unable to load expense",
-        severity: "error",
-      });
-    } 
-    finally 
-    {
-      setLoading(false);
-    }
+  const save = async (e) => {
+    e.preventDefault();
+    const next = validateExpense(form);
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    setSaving(true);
+    try {
+      await api.put(`/expenses/${id}`, { title: form.title.trim(), amount: Number(form.amount), currency: form.currency, category: form.category, description: form.description, expense_date: form.expense_date || null });
+      if (receipt) { const body = new FormData(); body.append("file", receipt); await api.post(`/expenses/${id}/receipt`, body); }
+      toast.success("Expense updated");
+      navigate(`/expense/${id}`, { replace: true });
+    } catch (err) { setError(getErrorMessage(err, "Could not save changes")); setSaving(false); }
   };
 
-  const updateExpense = async () => {
-    try 
-    {
-      setSaving(true);
-      await api.put(`/expenses/${id}`, form);
-      setSnackbar({
-        open: true,
-        message: "Expense updated successfully",
-        severity: "success",
-      });
-
-      setTimeout(() => {
-        navigate("/expenses");
-      }, 1500);
-    } 
-    catch (error) 
-    {
-      console.error(error);
-      setSnackbar({
-        open: true,
-        message: error?.response?.data ?.detail || "Update failed",
-        severity: "error",
-      });
-    } 
-    finally 
-    {
-      setSaving(false);
-    }
-  };
-
-  if (loading) 
-  {
-    return (
-      <DashboardLayout>
-        <Box
-          display="flex"
-          justifyContent="center"
-          mt={10}
-        >
-          <CircularProgress />
-        </Box>
-      </DashboardLayout>
-    );
-  }
+  if (error && !form) return <Alert severity="error">{error}</Alert>;
+  if (!form) return <Surface sx={{ p: 4 }}><Skeleton width="40%" height={36} /><Skeleton variant="rounded" height={320} sx={{ mt: 2 }} /></Surface>;
 
   return (
-    <DashboardLayout title="Edit Expense" subtitle="Modify expense details before approval">
-      <Button
-        variant="text"
-        size="small"
-        startIcon={<ArrowBack />}
-        onClick={() =>
-          navigate("/expenses")
-        }
-        sx={{
-          mb: 2,
-          color: "#2D6A4F",
-          fontSize: "13px",
-          fontWeight: 600,
-          textTransform: "none",
-          p: 0,
-        }}
-      >
-        Back To Expenses
-      </Button>
-
-      <Card
-        sx={{
-          borderRadius: "28px",
-          background: "rgba(255,255,255,0.95)",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.08)",
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-          <TextField
-            fullWidth
-            label="Expense Title"
-            value={form.title}
-            margin="normal"
-            onChange={(e) =>
-              setForm({
-                ...form,
-                title:
-                  e.target.value,
-              })
-            }
-            sx={{
-              "& .MuiOutlinedInput-root":
-                {
-                  borderRadius:
-                    "16px",
-                },
-            }}
-          />
-
-          <TextField
-            fullWidth
-            type="number"
-            label="Amount"
-            value={form.amount}
-            margin="normal"
-            onChange={(e) =>
-              setForm({
-                ...form,
-                amount:
-                  e.target.value,
-              })
-            }
-            sx={{
-              "& .MuiOutlinedInput-root":
-                {
-                  borderRadius:
-                    "16px",
-                },
-            }}
-          />
-
-          <TextField
-            select
-            fullWidth
-            label="Category"
-            value={form.category}
-            margin="normal"
-            onChange={(e) =>
-              setForm({
-                ...form,
-                category:
-                  e.target.value,
-              })
-            }
-            sx={{
-              "& .MuiOutlinedInput-root":
-                {
-                  borderRadius:
-                    "16px",
-                },
-            }}
-          >
-            <MenuItem value="Food">
-              Food
-            </MenuItem>
-
-            <MenuItem value="Travel">
-              Travel
-            </MenuItem>
-
-            <MenuItem value="Accommodation">
-              Accommodation
-            </MenuItem>
-
-            <MenuItem value="Medical">
-              Medical
-            </MenuItem>
-
-            <MenuItem value="Other">
-              Other
-            </MenuItem>
-          </TextField>
-
-          <TextField
-            fullWidth
-            multiline
-            rows={4}
-            label="Description"
-            value={form.description}
-            margin="normal"
-            onChange={(e) =>
-              setForm({
-                ...form,
-                description:
-                  e.target.value,
-              })
-            }
-            sx={{
-              "& .MuiOutlinedInput-root":
-                {
-                  borderRadius:
-                    "16px",
-                },
-            }}
-          />
-
-          <Box mt={4}>
-            <Button
-              variant="contained"
-              onClick={
-                updateExpense
-              }
-              disabled={saving}
-              sx={{
-                px: 5,
-                py: 1.2,
-                borderRadius: "14px",
-                fontWeight: 700,
-                background:
-                  "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                boxShadow:
-                  "0 10px 25px rgba(45,106,79,0.35)",
-                "&:hover": {
-                  background:
-                    "linear-gradient(135deg,#143A32,#245542,#40916C)",
-                },
-              }}
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
+    <Stagger sx={{ display: "grid", gap: 3 }}>
+      <PageHeader icon={EditRoundedIcon} title="Edit expense" subtitle="Edits are possible until the expense is approved or rejected." crumbs={[{ label: "Expenses", to: "/expenses" }, { label: "Edit" }]} />
+      <Box component="form" onSubmit={save} noValidate sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", lg: "1.6fr 1fr" }, alignItems: "start" }}>
+        <Item><Surface sx={{ p: { xs: 2.5, md: 3.5 }, display: "grid", gap: 2.5 }}>{error && <Alert severity="error">{error}</Alert>}<ExpenseFormFields form={form} setForm={setForm} errors={errors} /></Surface></Item>
+        <Item sx={{ display: "grid", gap: 3 }}>
+          <Surface sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 0.5, fontSize: "1.05rem" }}>Replace receipt</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{existing ? `Current: ${existing}` : "No receipt on file"} — leave empty to keep it.</Typography>
+            <FileDropzone file={receipt} onChange={setReceipt} onReject={(m) => toast.error(m)} />
+          </Surface>
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            <Button fullWidth variant="outlined" color="inherit" onClick={() => navigate(-1)} disabled={saving}>Cancel</Button>
+            <Button fullWidth type="submit" variant="contained" disabled={saving} startIcon={saving ? <CircularProgress size={18} color="inherit" /> : <SaveRoundedIcon />}>{saving ? "Saving…" : "Save changes"}</Button>
           </Box>
-        </CardContent>
-      </Card>
-
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() =>
-          setSnackbar({
-            ...snackbar,
-            open: false,
-          })
-        }
-      >
-        <Alert
-          severity={
-            snackbar.severity
-          }
-          variant="filled"
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </DashboardLayout>
+        </Item>
+      </Box>
+    </Stagger>
   );
 }
-
-export default EditExpense;

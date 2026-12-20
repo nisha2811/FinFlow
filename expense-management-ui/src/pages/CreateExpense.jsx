@@ -1,478 +1,128 @@
-import {
-  Button,
-  TextField,
-  Card,
-  CardContent,
-  MenuItem,
-  Typography,
-  Box,
-  Grid,
-  InputAdornment,
-} from "@mui/material";
-import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
-import CurrencyRupeeIcon from "@mui/icons-material/CurrencyRupee";
-import CategoryIcon from "@mui/icons-material/Category";
-import DescriptionIcon from "@mui/icons-material/Description";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
-import {
-  useState,
-  useEffect,
-} from "react";
-import { toast } from "react-toastify";
-import DashboardLayout from "../layouts/DashboardLayout";
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, CircularProgress, MenuItem, TextField, Typography } from "@mui/material";
+import SendRoundedIcon from "@mui/icons-material/SendRounded";
+import SaveAsRoundedIcon from "@mui/icons-material/SaveAsRounded";
+import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
+import { useNavigate } from "react-router-dom";
 import api from "../api/api";
+import ExpenseFormFields, { CATEGORY_ICONS, EmployeeSelect, validateExpense } from "../components/ExpenseFormFields";
+import FileDropzone from "../components/FileDropzone";
+import PageHeader from "../components/PageHeader";
+import PolicyCheckPanel from "../components/PolicyCheckPanel";
+import Surface from "../components/Surface";
+import { Item, Stagger } from "../components/motion";
+import { useAuth } from "../context/AuthContext";
+import { useSettings } from "../context/SettingsContext";
+import { useToast } from "../context/ToastContext";
+import { usePolicyCheck } from "../hooks/usePolicyCheck";
+import { getErrorMessage } from "../utils/errors";
+import { formatCurrency } from "../utils/format";
+import { formatMoney } from "../utils/constants";
 
-function CreateExpense() 
-{
-  const role = localStorage.getItem("role");
+export default function CreateExpense() {
+  const { role } = useAuth();
+  const { exchange_rates: rates } = useSettings();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const onBehalf = role === "ADMIN" || role === "MANAGER";
+  const [form, setForm] = useState({ title: "", amount: "", currency: "INR", category: "", expense_date: "", description: "" });
+  const [employeeId, setEmployeeId] = useState("");
   const [employees, setEmployees] = useState([]);
-  const [form, setForm] = useState({
-    title: "",
-    amount: "",
-    category: "",
-    description: "",
-    employee_id: "",
-  });
-
+  const [reports, setReports] = useState([]);
+  const [reportId, setReportId] = useState("");
   const [receipt, setReceipt] = useState(null);
-
-  const [errors, setErrors] = useState({
-    title: "",
-    amount: "",
-    category: "",
-    receipt: "",
-    employee_id: "",
-  });
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(null); // "submit" | "draft"
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    loadEmployees();
-  }, []);
+    if (onBehalf) api.get("/auth/employees").then((r) => setEmployees(r.data)).catch(() => toast.error("Could not load employees"));
+    else api.get("/expense-reports").then((r) => setReports(r.data.filter((x) => x.status === "DRAFT"))).catch(() => {});
+  }, [onBehalf]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadEmployees = async () => {
-    if (role !== "ADMIN" && role !== "MANAGER") 
-    {
-      return;
-    }
-    try 
-    {
-      const response = await api.get("/auth/employees");
-      setEmployees(response.data || []);
-    } 
-    catch (error) 
-    {
-      console.error(error);
-    }
-  };
+  const check = usePolicyCheck({ category: form.category, amount: form.amount, currency: form.currency, expenseDate: form.expense_date, employeeId: onBehalf ? employeeId : null, enabled: !onBehalf || Boolean(employeeId) });
 
-  const validate = () => {
-    let temp = {};
-    if (!form.title.trim()) 
-    {
-      temp.title = "Expense title is required";
-    }
-    if (!form.amount) 
-    {
-      temp.amount = "Amount is required";
-    } 
-    else if (Number(form.amount) <= 0) 
-    {
-      temp.amount = "Amount must be greater than 0";
-    }
+  const send = async (asDraft) => {
+    const next = validateExpense(form);
+    if (!asDraft && !receipt) next.receipt = "A receipt is required to submit";
+    if (onBehalf && !employeeId) next.employee = "Select an employee";
+    setErrors(next);
+    setError("");
+    if (Object.keys(next).length) return;
 
-    if (!form.category) 
-    {
-      temp.category = "Category is required";
-    }
+    const body = new FormData();
+    body.append("title", form.title.trim());
+    body.append("amount", form.amount);
+    body.append("currency", form.currency);
+    body.append("category", form.category);
+    body.append("description", form.description);
+    if (form.expense_date) body.append("expense_date", form.expense_date);
+    if (onBehalf) body.append("employee_id", employeeId);
+    if (asDraft) body.append("save_as_draft", "true");
+    if (reportId && asDraft) body.append("report_id", reportId);
+    if (receipt) body.append("file", receipt);
 
-    if (!receipt) 
-    {
-      temp.receipt = "Receipt is required";
-    }
-
-    if ((role === "ADMIN" || role === "MANAGER") && form.employee_id) 
-    {
-      temp.employee_id = "Employee is required";
-    }
-
-    setErrors(temp);
-    return (Object.keys(temp).length === 0);
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!validate())
-    {
-      return;
-    }
-    try 
-    {
-      const formData = new FormData();
-      formData.append("title", form.title);
-      formData.append("amount", form.amount);
-      formData.append("category", form.category);
-      formData.append("description", form.description);
-      if (role === "ADMIN" || role === "MANAGER") 
-      {
-        formData.append("employee_id", form.employee_id);
-      }
-      formData.append("file", receipt);
-
-      await api.post("/expenses/create-with-receipt",
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      toast.success("Expense submitted successfully");
-
-      setForm({
-        title: "",
-        amount: "",
-        category: "",
-        description: "",
-        employee_id: "",
-      });
-
-      setReceipt(null);
-
-      setErrors({
-        title: "",
-        amount: "",
-        category: "",
-        receipt: "",
-        employee_id: "",
-      });
-    } 
-    catch (error) 
-    {
-      toast.error("Failed to submit expense");
+    setSubmitting(asDraft ? "draft" : "submit");
+    try {
+      const { data } = await api.post("/expenses/create-with-receipt", body);
+      if (data.status === "REJECTED") toast.error(data.review_comment || "Rejected by policy");
+      else if (data.flags?.length) toast.warning(`Submitted with ${data.flags.length} policy flag${data.flags.length > 1 ? "s" : ""} for the approver to review`);
+      else toast.success(asDraft ? "Draft saved" : "Expense submitted for approval");
+      navigate(`/expense/${data.id}`, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not save the expense"));
+      setSubmitting(null);
     }
   };
+
+  const Icon = CATEGORY_ICONS[form.category] || AddCircleRoundedIcon;
+  const inr = (Number(form.amount) || 0) * (rates[form.currency] || 1);
 
   return (
-    <DashboardLayout title="New Expense Request" subtitle="Submit a new expense request for approval">
-      <Card
-        elevation={0}
-        sx={{
-          borderRadius: "24px",
-          border: "1px solid #E2E8F0",
-          boxShadow: "0px 10px 30px rgba(0,0,0,0.08)",
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-          <form onSubmit={submit}>
-            <Grid container spacing={3}>
-              {(role === "ADMIN" || role === "MANAGER") && (
-                <Grid
-                  size={{
-                    xs: 12,
-                    md: 12,
-                  }}
-                >
-                <TextField
-                  select
-                  fullWidth
-                  required
-                  label="Employee"
-                  value={form.employee_id}
-                  error={!!errors.employee_id}
-                  helperText={errors.employee_id}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      employee_id:
-                        e.target.value,
-                    })
-                  }
-                  sx={{
-                    "& .MuiOutlinedInput-root":
-                      {
-                        borderRadius:
-                          "14px",
-                      },
-                  }}
-                >
-                  {employees.map(
-                    (employee) => (
-                      <MenuItem
-                        key={employee.id}
-                        value={employee.id}
-                      >
-                        {employee.name}
-                        {" - "}
-                        {employee.email}
-                      </MenuItem>
-                    )
-                  )}
-                </TextField>
-            </Grid>
-            )}
-            
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                fullWidth
-                required
-                label="Expense Title"
-                value={form.title}
-                error={!!errors.title}
-                helperText={errors.title}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    title: e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <ReceiptLongIcon
-                        sx={{
-                          color: "#2D6A4F",
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                  },
-                }}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                fullWidth
-                required
-                type="number"
-                label="Amount"
-                value={form.amount}
-                error={!!errors.amount}
-                helperText={errors.amount}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    amount: e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <CurrencyRupeeIcon
-                        sx={{
-                          color: "#2D6A4F",
-                        }}
-                      />
-                   </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                      borderRadius: "14px",
-                    },
-                }}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                select
-                fullWidth
-                required
-                label="Category"
-                value={form.category}
-                error={!!errors.category}
-                helperText={errors.category}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    category:
-                      e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <CategoryIcon
-                        sx={{
-                          color: "#2D6A4F",
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "14px",
-                  },
-                }}
-              >
-                <MenuItem value="Food">
-                  Food
-                </MenuItem>
-
-                <MenuItem value="Travel">
-                  Travel
-                </MenuItem>
-
-                <MenuItem value="Accommodation">
-                  Accommodation
-                </MenuItem>
-
-                <MenuItem value="Medical">
-                  Medical
-                </MenuItem>
-
-                <MenuItem value="Office">
-                  Office
-                </MenuItem>
+    <Stagger sx={{ display: "grid", gap: 3 }}>
+      <PageHeader icon={AddCircleRoundedIcon} title="New expense" subtitle="Fill in the details, attach your receipt and submit — or save it as a draft." crumbs={[{ label: "Dashboard", to: "/dashboard" }, { label: "New expense" }]} />
+      <Box component="form" onSubmit={(e) => { e.preventDefault(); send(false); }} noValidate sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", lg: "1.6fr 1fr" }, alignItems: "start" }}>
+        <Item sx={{ display: "grid", gap: 3 }}>
+          <Surface sx={{ p: { xs: 2.5, md: 3.5 }, display: "grid", gap: 2.5 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            {onBehalf && <EmployeeSelect value={employeeId} onChange={setEmployeeId} employees={employees} error={errors.employee} />}
+            <ExpenseFormFields form={form} setForm={setForm} errors={errors} />
+          </Surface>
+          <PolicyCheckPanel check={check} />
+        </Item>
+        <Item sx={{ display: "grid", gap: 3, position: { lg: "sticky" }, top: { lg: 96 } }}>
+          <Surface sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2, fontSize: "1.05rem" }}>Receipt</Typography>
+            <FileDropzone file={receipt} onChange={setReceipt} error={errors.receipt} onReject={(m) => setErrors((x) => ({ ...x, receipt: m }))} />
+            {!onBehalf && reports.length > 0 && (
+              <TextField select fullWidth size="small" label="Add to expense report (optional)" value={reportId} onChange={(e) => setReportId(e.target.value)} sx={{ mt: 2.5 }} helperText="Only applies when saving as a draft">
+                <MenuItem value="">None</MenuItem>
+                {reports.map((r) => <MenuItem key={r.id} value={r.id}>{r.title}</MenuItem>)}
               </TextField>
-            </Grid>
-
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                multiline
-                rows={5}
-                fullWidth
-                label="Description"
-                value={form.description}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    description:
-                      e.target.value,
-                  })
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment
-                      position="start"
-                      sx={{
-                        alignSelf:
-                          "flex-start",
-                        mt: 1,
-                      }}
-                    >
-                      <DescriptionIcon
-                        sx={{
-                          color: "#2D6A4F",
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root":
-                  {
-                    borderRadius: "14px",
-                  },
-                }}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12 }}>
-              <Typography
-                sx={{
-                  mb: 1,
-                  marginLeft : "5px",
-                  color: "#1B4332",
-                }}
-              >
-                Upload Receipt *
-              </Typography>
-
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 2,
-                  flexWrap: "wrap",
-                }}
-              >
-                <Button
-                  component="label"
-                  startIcon={<UploadFileIcon />}
-                  variant="outlined"
-                  sx={{
-                    borderRadius: "14px",
-                    borderColor: "#2D6A4F",
-                    color: "#2D6A4F",
-                    px: 3,
-                    textTransform: "none",
-                  }}
-                >
-                  Choose file
-                  <input
-                    hidden
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={(e) =>
-                      setReceipt(e.target.files[0])
-                    }
-                  />
-                </Button>
-
-                {receipt && (
-                  <Typography
-                    sx={{
-                      color: "#64748B",
-                      fontSize: "14px",
-                    }}
-                  >
-                    {receipt.name}
-                  </Typography>
-                )}
+            )}
+          </Surface>
+          <Surface sx={{ p: 3, background: (t) => t.custom.gradients.hero, color: "#fff", border: 0 }}>
+            <Typography variant="overline" sx={{ opacity: 0.8 }}>Summary</Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, my: 1.5 }}>
+              <Box sx={{ width: 46, height: 46, borderRadius: 3, display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,.18)" }}><Icon /></Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography noWrap sx={{ fontWeight: 700 }}>{form.title || "Untitled expense"}</Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8 }}>{form.category || "No category"}</Typography>
               </Box>
-
-              {errors.receipt && (
-                <Typography
-                  sx={{
-                    mt: 1,
-                    color: "#d32f2f",
-                    fontSize: "12px",
-                  }}
-                >
-                  {errors.receipt}
-                </Typography>
-              )}
-            </Grid>
-
-            <Grid size={{ xs: 12 }}>
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <Button
-                  type="submit"
-                  variant="contained"
-                  sx={{
-                    px: 5,
-                    py: 1.2,
-                    borderRadius: "14px",
-                    fontWeight: 700,
-                    background: "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                    boxShadow: "0 10px 25px rgba(45,106,79,0.35)",
-                    "&:hover": {
-                      background: "linear-gradient(135deg,#143A32,#245542,#40916C)",
-                    },
-                  }}
-                >
-                  Submit Expense
-                </Button>
-              </Box>
-             </Grid>
-            </Grid>
-          </form>
-        </CardContent>
-      </Card>
-    </DashboardLayout>
+            </Box>
+            <Typography variant="h4">{formatCurrency(inr)}</Typography>
+            {form.currency !== "INR" && <Typography variant="body2" sx={{ opacity: 0.8 }}>{formatMoney(form.amount, form.currency)} @ ₹{rates[form.currency]}</Typography>}
+            <Button type="submit" fullWidth size="large" disabled={Boolean(submitting)} endIcon={submitting === "submit" ? <CircularProgress size={18} color="inherit" /> : <SendRoundedIcon />} sx={{ mt: 2.5, bgcolor: "#fff", color: "#1E1B4B", "&:hover": { bgcolor: "#EEF2FF" }, "&.Mui-disabled": { bgcolor: "rgba(255,255,255,.5)", color: "#1E1B4B" } }}>
+              {submitting === "submit" ? "Submitting…" : "Submit for approval"}
+            </Button>
+            {!onBehalf && (
+              <Button fullWidth variant="outlined" disabled={Boolean(submitting)} onClick={() => send(true)} startIcon={submitting === "draft" ? <CircularProgress size={18} color="inherit" /> : <SaveAsRoundedIcon />} sx={{ mt: 1.25, color: "#fff", borderColor: "rgba(255,255,255,.5)", "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,.12)" } }}>
+                Save as draft
+              </Button>
+            )}
+          </Surface>
+        </Item>
+      </Box>
+    </Stagger>
   );
 }
-
-export default CreateExpense;

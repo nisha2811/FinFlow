@@ -1,846 +1,185 @@
-import { useEffect, useMemo, useState } from "react";
-
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControl,
-  InputAdornment,
-  InputLabel,
-  MenuItem,
-  Select,
-  Snackbar,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-} from "@mui/material";
-
-import Pagination from "@mui/material/Pagination";
-
-import SearchIcon from "@mui/icons-material/Search";
-import PersonAddAlt1Icon from "@mui/icons-material/PersonAddAlt1";
-
-import DashboardLayout from "../layouts/DashboardLayout";
-import Loader from "../components/Loader";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, MenuItem, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
+import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
+import PersonAddRoundedIcon from "@mui/icons-material/PersonAddRounded";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import MarkEmailReadRoundedIcon from "@mui/icons-material/MarkEmailReadRounded";
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import AutoFixHighRoundedIcon from "@mui/icons-material/AutoFixHighRounded";
+import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
+import SupervisorAccountRoundedIcon from "@mui/icons-material/SupervisorAccountRounded";
+import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
 import api from "../api/api";
-
-const emptyForm = {
-  name: "",
-  email: "",
-  password: "",
-  role: "EMPLOYEE",
-};
-
-const ROWS_PER_PAGE = 10;
-
-function AdminUserManagement() {
-  const [users, setUsers] = useState([]);
-
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("ALL");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-
-  const [page, setPage] = useState(1);
-
-  const [form, setForm] = useState(emptyForm);
-
-  const [open, setOpen] = useState(false);
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  const [message, setMessage] = useState({
-    open: false,
-    text: "",
-    severity: "success",
-  });
-
-  /**
-   * Load all users
-   */
-  const loadUsers = async () => {
-    try {
-      setLoading(true);
-
-      const response = await api.get("/auth/users");
-
-      setUsers(response.data || []);
-    } catch (error) {
-      setMessage({
-        open: true,
-        text:
-          error?.response?.data?.detail ||
-          "Unable to load users",
-        severity: "error",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  /**
-   * Filter users
-   */
-  const filteredUsers = useMemo(() => {
-    const searchValue = search.trim().toLowerCase();
-
-    return users.filter((user) => {
-      const matchesSearch =
-        !searchValue ||
-        `${user.name || ""} ${user.email || ""} ${user.role || ""}`
-          .toLowerCase()
-          .includes(searchValue);
-
-      const matchesRole =
-        roleFilter === "ALL" ||
-        user.role === roleFilter;
-
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        (statusFilter === "ACTIVE" && user.is_active) ||
-        (statusFilter === "INACTIVE" && !user.is_active);
-
-      return (
-        matchesSearch &&
-        matchesRole &&
-        matchesStatus
-      );
-    });
-  }, [users, search, roleFilter, statusFilter]);
-
-  /**
-   * Pagination
-   */
-  const pageCount = Math.ceil(
-    filteredUsers.length / ROWS_PER_PAGE
-  );
-
-  const paginatedUsers = filteredUsers.slice(
-    (page - 1) * ROWS_PER_PAGE,
-    page * ROWS_PER_PAGE
-  );
-
-  /**
-   * Reset page when filters change
-   */
-  useEffect(() => {
-    setPage(1);
-  }, [search, roleFilter, statusFilter]);
-
-  /**
-   * Create user
-   */
-  const createUser = async () => {
-    if (
-      !form.name.trim() ||
-      !form.email.trim() ||
-      !form.password.trim()
-    ) {
-      setMessage({
-        open: true,
-        text: "Please fill in all required fields.",
-        severity: "warning",
-      });
-
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      await api.post("/auth/users", {
-        name: form.name.trim(),
-        email: form.email.trim().toLowerCase(),
-        password: form.password,
-        role: form.role,
-      });
-
-      setOpen(false);
-
-      setForm(emptyForm);
-
-      setMessage({
-        open: true,
-        text: `${form.role} account created successfully.`,
-        severity: "success",
-      });
-
-      await loadUsers();
-    } catch (error) {
-      setMessage({
-        open: true,
-        text:
-          error?.response?.data?.detail ||
-          "Unable to create user",
-        severity: "error",
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  /**
-   * Activate / deactivate user
-   */
-  const changeStatus = async (user) => {
-    if (user.role === "ADMIN") {
-      setMessage({
-        open: true,
-        text: "The administrator account cannot be deactivated.",
-        severity: "warning",
-      });
-
-      return;
-    }
-
-    try {
-      await api.patch(
-        `/auth/users/${user.id}/status?is_active=${!user.is_active}`
-      );
-
-      await loadUsers();
-
-      setMessage({
-        open: true,
-        text: `${user.name} is now ${
-          !user.is_active ? "active" : "inactive"
-        }.`,
-        severity: "success",
-      });
-    } catch (error) {
-      setMessage({
-        open: true,
-        text:
-          error?.response?.data?.detail ||
-          "Unable to update user",
-        severity: "error",
-      });
-    }
-  };
-
-  /**
-   * Clear filters
-   */
-  const clearFilters = () => {
-    setSearch("");
-    setRoleFilter("ALL");
-    setStatusFilter("ALL");
-    setPage(1);
-  };
-
-  /**
-   * Role chip styling
-   */
-  const getRoleStyles = (role) => {
-    switch (role) {
-      case "ADMIN":
-        return {
-          backgroundColor: "#D8F3DC",
-          color: "#1B4332",
-        };
-
-      case "MANAGER":
-        return {
-          backgroundColor: "#E0F2FE",
-          color: "#075985",
-        };
-
-      case "EMPLOYEE":
-        return {
-          backgroundColor: "#F1F5F9",
-          color: "#475569",
-        };
-
-      default:
-        return {
-          backgroundColor: "#F1F5F9",
-          color: "#475569",
-        };
-    }
-  };
-
-  /**
-   * Status chip styling
-   */
-  const getStatusStyles = (isActive) => {
-    if (isActive) {
-      return {
-        backgroundColor: "#D8F3DC",
-        color: "#166534",
-      };
-    }
-
-    return {
-      backgroundColor: "#FEE2E2",
-      color: "#991B1B",
-    };
-  };
-
-  if (loading) {
-    return (
-      <DashboardLayout title="User Management">
-        <Loader />
-      </DashboardLayout>
-    );
-  }
-
-  return (
-    <DashboardLayout
-      title="User Management"
-      subtitle="Create and manage managers and employees."
-    >
-      <Card
-        sx={{
-          borderRadius: "28px",
-          background: "rgba(255,255,255,0.95)",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.08)",
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-
-          {/* =========================
-              FILTER / ACTION BAR
-          ========================== */}
-          <Box
-            sx={{
-              display: "flex",
-              gap: 2,
-              mb: 4,
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
-          >
-            {/* Search */}
-            <TextField
-              fullWidth
-              placeholder="Search name, email or role..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-              }}
-              sx={{
-                flex: 2,
-                minWidth: "250px",
-
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "16px",
-                  background: "#F8FAFC",
-                },
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon
-                      sx={{ color: "#2D6A4F" }}
-                    />
-                  </InputAdornment>
-                ),
-              }}
-            />
-
-            {/* Role filter */}
-            <FormControl
-              sx={{
-                minWidth: 170,
-              }}
-            >
-              <InputLabel id="role-filter-label">
-                Role
-              </InputLabel>
-
-              <Select
-                labelId="role-filter-label"
-                value={roleFilter}
-                label="Role"
-                onChange={(event) =>
-                  setRoleFilter(event.target.value)
-                }
-                sx={{
-                  borderRadius: "16px",
-                  background: "#F8FAFC",
-                }}
-              >
-                <MenuItem value="ALL">
-                  All Roles
-                </MenuItem>
-
-                <MenuItem value="ADMIN">
-                  Admin
-                </MenuItem>
-
-                <MenuItem value="MANAGER">
-                  Manager
-                </MenuItem>
-
-                <MenuItem value="EMPLOYEE">
-                  Employee
-                </MenuItem>
-              </Select>
-            </FormControl>
-
-            {/* Status filter */}
-            <FormControl
-              sx={{
-                minWidth: 170,
-              }}
-            >
-              <InputLabel id="status-filter-label">
-                Status
-              </InputLabel>
-
-              <Select
-                labelId="status-filter-label"
-                value={statusFilter}
-                label="Status"
-                onChange={(event) =>
-                  setStatusFilter(event.target.value)
-                }
-                sx={{
-                  borderRadius: "16px",
-                  background: "#F8FAFC",
-                }}
-              >
-                <MenuItem value="ALL">
-                  All Status
-                </MenuItem>
-
-                <MenuItem value="ACTIVE">
-                  Active
-                </MenuItem>
-
-                <MenuItem value="INACTIVE">
-                  Inactive
-                </MenuItem>
-              </Select>
-            </FormControl>
-
-            {/* Clear */}
-            <Button
-              variant="outlined"
-              onClick={clearFilters}
-              sx={{
-                height: "56px",
-                borderRadius: "16px",
-                borderColor: "#2D6A4F",
-                color: "#2D6A4F",
-                fontWeight: 600,
-
-                "&:hover": {
-                  background: "#D8F3DC",
-                  borderColor: "#1B4332",
-                },
-              }}
-            >
-              Clear Filters
-            </Button>
-
-            
-          </Box>
-
-          
-          {/* =========================
-              USER TABLE
-          ========================== */}
-          <Box
-            sx={{
-              width: "100%",
-              overflowX: "auto",
-
-              "&::-webkit-scrollbar": {
-                height: "8px",
-              },
-
-              "&::-webkit-scrollbar-thumb": {
-                background: "#52B788",
-                borderRadius: "10px",
-              },
-
-              "&::-webkit-scrollbar-track": {
-                background: "#E9F5EC",
-              },
-            }}
-          >
-            <Table sx={{ minWidth: 950 }}>
-              <TableHead
-                sx={{
-                  background:
-                    "linear-gradient(135deg,#1B4332,#2D6A4F)",
-                }}
-              >
-                <TableRow>
-                  {[
-                    "Name",
-                    "Email",
-                    "Role",
-                    "Status",
-                    "Action",
-                  ].map((heading) => (
-                    <TableCell
-                      key={heading}
-                      sx={{
-                        color: "#fff",
-                        fontWeight: 700,
-                      }}
-                    >
-                      {heading}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-
-              <TableBody>
-                {paginatedUsers.map((user) => (
-                  <TableRow
-                    key={user.id}
-                    hover
-                    sx={{
-                      "&:hover": {
-                        background:
-                          "rgba(82,183,136,0.08)",
-                      },
-                    }}
-                  >
-                    {/* Name */}
-                    <TableCell>
-                      <Typography fontWeight={700}>
-                        {user.name}
-                      </Typography>
-                    </TableCell>
-
-                    {/* Email */}
-                    <TableCell>
-                      {user.email}
-                    </TableCell>
-
-                    {/* Role */}
-                    <TableCell>
-                      <Chip
-                        label={user.role}
-                        size="small"
-                        sx={{
-                          fontWeight: 700,
-                          ...getRoleStyles(user.role),
-                        }}
-                      />
-                    </TableCell>
-
-                    {/* Status */}
-                    <TableCell>
-                      <Chip
-                        label={
-                          user.is_active
-                            ? "Active"
-                            : "Inactive"
-                        }
-                        size="small"
-                        sx={{
-                          fontWeight: 700,
-                          ...getStatusStyles(
-                            user.is_active
-                          ),
-                        }}
-                      />
-                    </TableCell>
-
-                    {/* Action */}
-                    <TableCell>
-                      {user.role === "ADMIN" ? (
-                        <Chip
-                          label="Protected"
-                          size="small"
-                          sx={{
-                            fontWeight: 700,
-                            background: "#D8F3DC",
-                            color: "#1B4332",
-                          }}
-                        />
-                      ) : (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          onClick={() =>
-                            changeStatus(user)
-                          }
-                          sx={{
-                            borderRadius: "10px",
-                            borderColor: "#2D6A4F",
-                            color: "#2D6A4F",
-                            fontWeight: 600,
-
-                            "&:hover": {
-                              background: "#D8F3DC",
-                              borderColor: "#1B4332",
-                            },
-                          }}
-                        >
-                          {user.is_active
-                            ? "Deactivate"
-                            : "Activate"}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-
-                {/* Empty state */}
-                {filteredUsers.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      sx={{ py: 4 }}
-                    >
-                      <Alert severity="info">
-                        No users match your current
-                        filters.
-                      </Alert>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Box>
-
-          {/* =========================
-              PAGINATION
-          ========================== */}
-          {filteredUsers.length > 0 && (
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "center",
-                mt: 4,
-              }}
-            >
-              <Pagination
-                page={page}
-                count={pageCount}
-                onChange={(event, value) =>
-                  setPage(value)
-                }
-                color="standard"
-                sx={{
-                  "& .MuiPaginationItem-root": {
-                    color: "#1B4332",
-                    fontWeight: 600,
-                    borderRadius: "12px",
-                  },
-
-                  "& .Mui-selected": {
-                    background:
-                      "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                    color: "#fff",
-
-                    "&:hover": {
-                      background:
-                        "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-                    },
-                  },
-                }}
-              />
-            </Box>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* =========================
-          CREATE USER DIALOG
-      ========================== */}
-      <Dialog
-        open={open}
-        onClose={() => {
-          if (!saving) {
-            setOpen(false);
-          }
-        }}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle
-          sx={{
-            fontWeight: 700,
-            color: "#1B4332",
-          }}
-        >
-          Create User
-        </DialogTitle>
-
-        <DialogContent>
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 2.5,
-              mt: 1,
-            }}
-          >
-            {/* Name */}
-            <TextField
-              fullWidth
-              label="Full Name"
-              value={form.name}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  name: event.target.value,
-                }))
-              }
-              disabled={saving}
-            />
-
-            {/* Email */}
-            <TextField
-              fullWidth
-              label="Email"
-              type="email"
-              value={form.email}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  email: event.target.value,
-                }))
-              }
-              disabled={saving}
-            />
-
-            {/* Password */}
-            <TextField
-              fullWidth
-              label="Password"
-              type="password"
-              value={form.password}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  password: event.target.value,
-                }))
-              }
-              disabled={saving}
-            />
-
-            {/* Role */}
-            <FormControl fullWidth>
-              <InputLabel id="create-role-label">
-                Role
-              </InputLabel>
-
-              <Select
-                labelId="create-role-label"
-                value={form.role}
-                label="Role"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    role: event.target.value,
-                  }))
-                }
-                disabled={saving}
-              >
-                <MenuItem value="EMPLOYEE">
-                  Employee
-                </MenuItem>
-
-                <MenuItem value="MANAGER">
-                  Manager
-                </MenuItem>
-              </Select>
-            </FormControl>
-
-            <Alert
-              severity="info"
-              sx={{ borderRadius: "12px" }}
-            >
-              Only Manager and Employee accounts can be
-              created here. The FinFlow administrator is
-              created separately as the single system
-              administrator.
-            </Alert>
-          </Box>
-        </DialogContent>
-
-        <DialogActions
-          sx={{
-            px: 3,
-            pb: 3,
-          }}
-        >
-          <Button
-            onClick={() => setOpen(false)}
-            disabled={saving}
-            sx={{
-              borderRadius: "10px",
-              color: "#2D6A4F",
-            }}
-          >
-            Cancel
-          </Button>
-
-          <Button
-            variant="contained"
-            onClick={createUser}
-            disabled={
-              saving ||
-              !form.name.trim() ||
-              !form.email.trim() ||
-              !form.password.trim()
-            }
-            sx={{
-              borderRadius: "10px",
-              background:
-                "linear-gradient(135deg,#1B4332,#2D6A4F,#52B788)",
-              fontWeight: 600,
-
-              "&:hover": {
-                background:
-                  "linear-gradient(135deg,#143D2D,#245B43,#409C70)",
-              },
-            }}
-          >
-            {saving ? "Creating..." : "Create User"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* =========================
-          SNACKBAR
-      ========================== */}
-      <Snackbar
-        open={message.open}
-        autoHideDuration={3000}
-        onClose={() =>
-          setMessage((current) => ({
-            ...current,
-            open: false,
-          }))
-        }
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "left",
-        }}
-      >
-        <Alert
-          severity={message.severity}
-          variant="filled"
-        >
-          {message.text}
-        </Alert>
-      </Snackbar>
-    </DashboardLayout>
-  );
+import { ActiveChip, RoleChip, UserAvatar } from "../components/Chips";
+import ConfirmDialog from "../components/ConfirmDialog";
+import EmptyState from "../components/EmptyState";
+import PageHeader from "../components/PageHeader";
+import PasswordField, { isStrongPassword } from "../components/PasswordField";
+import { RowsSkeleton } from "../components/Skeletons";
+import StatCard from "../components/StatCard";
+import Surface from "../components/Surface";
+import { Item, Stagger } from "../components/motion";
+import { useToast } from "../context/ToastContext";
+import { useDebounce } from "../hooks/useDebounce";
+import { getErrorMessage } from "../utils/errors";
+import { formatDate, timeAgo } from "../utils/format";
+
+const EMPTY = { name: "", email: "", password: "", role: "EMPLOYEE", department: "", cost_center: "" };
+
+function generatePassword() {
+  const pools = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%^&*?"];
+  const all = pools.join("");
+  const rand = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const chars = pools.map((p) => p[rand(p.length)]);
+  while (chars.length < 14) chars.push(all[rand(all.length)]);
+  return chars.sort(() => rand(3) - 1).join("");
 }
 
-export default AdminUserManagement;
+export default function AdminUserManagement() {
+  const toast = useToast();
+  const [users, setUsers] = useState(null);
+  const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [role, setRole] = useState("");
+  const [state, setState] = useState("");
+  const dq = useDebounce(q);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [toggle, setToggle] = useState(null);
+  const [edit, setEdit] = useState(null);
+
+  const load = useCallback(async () => {
+    try { setUsers((await api.get("/auth/users")).data); setError(""); }
+    catch (e) { setError(getErrorMessage(e, "Could not load users")); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const stats = useMemo(() => {
+    const list = users || [];
+    return { total: list.length, employees: list.filter((u) => u.role === "EMPLOYEE").length, managers: list.filter((u) => u.role === "MANAGER").length, inactive: list.filter((u) => !u.is_active).length };
+  }, [users]);
+
+  const visible = useMemo(() => (users || []).filter((u) => {
+    const text = dq.trim().toLowerCase();
+    return (!text || u.name.toLowerCase().includes(text) || u.email.toLowerCase().includes(text)) && (!role || u.role === role) && (!state || (state === "active") === u.is_active);
+  }), [users, dq, role, state]);
+
+  const create = async (e) => {
+    e.preventDefault();
+    const next = {};
+    if (form.name.trim().length < 2) next.name = "Enter a name";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email";
+    if (!isStrongPassword(form.password)) next.password = "Password does not meet all requirements";
+    setErrors(next);
+    setApiError("");
+    if (Object.keys(next).length) return;
+    setSaving(true);
+    try {
+      await api.post("/auth/users", { ...form, name: form.name.trim(), email: form.email.trim() });
+      toast.success(`${form.name.trim()} was added`);
+      setOpen(false);
+      setForm(EMPTY);
+      load();
+    } catch (err) { setApiError(getErrorMessage(err)); }
+    finally { setSaving(false); }
+  };
+
+  const setStatus = async () => {
+    try {
+      await api.patch(`/auth/users/${toggle.id}/status`, null, { params: { is_active: !toggle.is_active } });
+      toast.success(toggle.is_active ? "User deactivated" : "User reactivated");
+      setToggle(null);
+      load();
+    } catch (err) { toast.error(getErrorMessage(err)); setToggle(null); }
+  };
+
+  const sendReset = async (u) => {
+    try { await api.post(`/auth/users/${u.id}/send-reset`); toast.success(`Reset link emailed to ${u.email}`); }
+    catch (err) { toast.error(getErrorMessage(err)); }
+  };
+
+  return (
+    <Stagger sx={{ display: "grid", gap: 3 }}>
+      <PageHeader icon={PeopleAltRoundedIcon} title="User management" subtitle="Create accounts and control who can access FinFlow." actions={<Button variant="contained" startIcon={<PersonAddRoundedIcon />} onClick={() => { setForm(EMPTY); setErrors({}); setApiError(""); setOpen(true); }}>Add user</Button>} />
+      {error && <Alert severity="error">{error}</Alert>}
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, 1fr)" } }}>
+        <StatCard label="Total users" value={stats.total} icon={PeopleAltRoundedIcon} accent="brand" />
+        <StatCard label="Employees" value={stats.employees} icon={GroupsRoundedIcon} accent="sky" />
+        <StatCard label="Managers" value={stats.managers} icon={SupervisorAccountRoundedIcon} accent="indigo" />
+        <StatCard label="Inactive" value={stats.inactive} icon={PersonOffRoundedIcon} accent="rose" />
+      </Box>
+      <Item>
+        <Surface>
+          <Box sx={{ p: 2, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", md: "2fr 1fr 1fr" }, borderBottom: 1, borderColor: "divider" }}>
+            <TextField size="small" placeholder="Search name or email…" value={q} onChange={(e) => setQ(e.target.value)} sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> } }} />
+            <TextField select size="small" label="Role" value={role} onChange={(e) => setRole(e.target.value)}><MenuItem value="">All roles</MenuItem><MenuItem value="ADMIN">Administrator</MenuItem><MenuItem value="MANAGER">Manager</MenuItem><MenuItem value="EMPLOYEE">Employee</MenuItem></TextField>
+            <TextField select size="small" label="Status" value={state} onChange={(e) => setState(e.target.value)}><MenuItem value="">Any status</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem></TextField>
+          </Box>
+          {!users ? <RowsSkeleton /> : visible.length === 0 ? <EmptyState icon={PeopleAltRoundedIcon} title="No users match" description="Try a different search or filter." /> : (
+            <TableContainer>
+              <Table>
+                <TableHead><TableRow><TableCell>User</TableCell><TableCell>Role</TableCell><TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>Manager</TableCell><TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Department</TableCell><TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Last sign-in</TableCell><TableCell>Status</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+                <TableBody>
+                  {visible.map((u) => (
+                    <TableRow key={u.id} hover sx={{ opacity: u.is_active ? 1 : 0.6 }}>
+                      <TableCell><Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}><UserAvatar name={u.name} /><Box sx={{ minWidth: 0 }}><Typography noWrap sx={{ fontWeight: 600 }}>{u.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{u.email}</Typography></Box></Box></TableCell>
+                      <TableCell><RoleChip role={u.role} /></TableCell>
+                      <TableCell sx={{ display: { xs: "none", md: "table-cell" }, color: "text.secondary" }}>{u.manager_name || (u.role === "EMPLOYEE" ? "Unassigned" : "—")}</TableCell>
+                      <TableCell sx={{ display: { xs: "none", lg: "table-cell" }, color: "text.secondary" }}>{u.department || "—"}{u.cost_center ? ` · ${u.cost_center}` : ""}</TableCell>
+                      <TableCell sx={{ display: { xs: "none", lg: "table-cell" }, color: "text.secondary" }}>{u.last_login_at ? <Tooltip title={formatDate(u.last_login_at)}><span>{timeAgo(u.last_login_at)}</span></Tooltip> : "Never"}</TableCell>
+                      <TableCell><ActiveChip active={u.is_active} /></TableCell>
+                      <TableCell align="right">
+                        {u.role !== "ADMIN" ? (
+                          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                            <Tooltip title="Edit details"><IconButton size="small" onClick={() => setEdit({ id: u.id, name: u.name, department: u.department || "", cost_center: u.cost_center || "" })}><EditRoundedIcon fontSize="small" /></IconButton></Tooltip>
+                            <Tooltip title="Email password reset link"><span><IconButton size="small" disabled={!u.is_active} onClick={() => sendReset(u)}><MarkEmailReadRoundedIcon fontSize="small" /></IconButton></span></Tooltip>
+                            <Tooltip title={u.is_active ? "Deactivate" : "Reactivate"}><Switch size="small" checked={u.is_active} onChange={() => setToggle(u)} slotProps={{ input: { "aria-label": `Toggle ${u.name}` } }} /></Tooltip>
+                          </Box>
+                        ) : <Typography variant="caption" color="text.disabled">Protected</Typography>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Surface>
+      </Item>
+
+      <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="sm">
+        <Box component="form" onSubmit={create} noValidate>
+          <DialogTitle sx={{ pb: 0.5 }}>Add a user</DialogTitle>
+          <DialogContent sx={{ display: "grid", gap: 2.25, pt: "16px !important" }}>
+            {apiError && <Alert severity="error">{apiError}</Alert>}
+            <TextField autoFocus label="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={!!errors.name} helperText={errors.name} />
+            <TextField label="Email address" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={!!errors.email} helperText={errors.email} />
+            <TextField select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} helperText="There is exactly one administrator in FinFlow."><MenuItem value="EMPLOYEE">Employee</MenuItem><MenuItem value="MANAGER">Manager</MenuItem></TextField>
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "1fr 1fr" }}>
+              <TextField label="Department (optional)" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+              <TextField label="Cost centre (optional)" value={form.cost_center} onChange={(e) => setForm({ ...form, cost_center: e.target.value })} />
+            </Box>
+            <PasswordField strength label="Temporary password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={!!errors.password} helperText={errors.password} />
+            <Button size="small" startIcon={<AutoFixHighRoundedIcon />} onClick={() => setForm({ ...form, password: generatePassword() })} sx={{ justifySelf: "start" }}>Generate strong password</Button>
+          </DialogContent>
+          <DialogActions sx={{ p: 3, pt: 1 }}><Button color="inherit" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? "Creating…" : "Create user"}</Button></DialogActions>
+        </Box>
+      </Dialog>
+      <Dialog open={Boolean(edit)} onClose={() => setEdit(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Edit user</DialogTitle>
+        <DialogContent sx={{ display: "grid", gap: 2, pt: "12px !important" }}>
+          <TextField label="Full name" value={edit?.name || ""} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <TextField label="Department" value={edit?.department || ""} onChange={(e) => setEdit({ ...edit, department: e.target.value })} />
+          <TextField label="Cost centre" value={edit?.cost_center || ""} onChange={(e) => setEdit({ ...edit, cost_center: e.target.value })} />
+        </DialogContent>
+        <DialogActions sx={{ p: 3, pt: 1 }}>
+          <Button color="inherit" onClick={() => setEdit(null)}>Cancel</Button>
+          <Button variant="contained" disabled={(edit?.name || "").trim().length < 2} onClick={async () => { try { await api.patch(`/auth/users/${edit.id}`, { name: edit.name, department: edit.department, cost_center: edit.cost_center }); toast.success("User updated"); setEdit(null); load(); } catch (e) { toast.error(getErrorMessage(e)); } }}>Save</Button>
+        </DialogActions>
+      </Dialog>
+      <ConfirmDialog open={Boolean(toggle)} tone={toggle?.is_active ? "error" : "primary"} title={toggle?.is_active ? "Deactivate this user?" : "Reactivate this user?"} message={toggle ? (toggle.is_active ? `${toggle.name} will be signed out and unable to log in.` : `${toggle.name} will be able to sign in again.`) : ""} confirmLabel={toggle?.is_active ? "Deactivate" : "Reactivate"} onClose={() => setToggle(null)} onConfirm={setStatus} />
+    </Stagger>
+  );
+}
