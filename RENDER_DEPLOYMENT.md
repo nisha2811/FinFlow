@@ -1,178 +1,210 @@
-# Deploy FinFlow to Render
+# Deploy FinFlow to Render (Free Plan)
 
-This guide deploys the complete app: a FastAPI backend, a React/Vite frontend,
-PostgreSQL, and persistent receipt storage. It assumes this is your first Render
-deployment and that you want a fresh production database.
+This is a first-time deployment walkthrough for Render's free services. It
+deploys the React/Vite frontend, FastAPI backend, and a Render PostgreSQL
+database using the root `render.yaml` Blueprint.
 
-## What this setup creates
+> **Use this free setup for learning and demos only, not for real financial or
+> personal data.** Render's free PostgreSQL database expires 30 days after
+> creation, and the free API has no persistent disk. Database expiration can
+> eventually delete all your app data, while uploaded receipt files can vanish
+> whenever the API restarts, redeploys, or spins down. Free services are not a
+> reliable production or backup solution.
 
-The root `render.yaml` is a Render Blueprint. Render uses it to create:
+## What the free Blueprint creates
 
-| Resource | Purpose |
-|---|---|
-| `finflow-api` | FastAPI backend, database migrations, admin account and background jobs |
-| `finflow-ui` | React frontend served as a static site |
-| `finflow-db` | PostgreSQL database for application data |
-| `receipts` disk | Persistent storage for uploaded receipts |
+| Resource | Render type | What to expect on free |
+|---|---|---|
+| `finflow-api` | Python web service | Sleeps after 15 minutes without traffic; first request after sleep can take about a minute. |
+| `finflow-ui` | Static site | Hosted free; the frontend itself does not sleep. |
+| `finflow-db` | PostgreSQL | 1 GB maximum and expires 30 days after creation. |
 
-The API and database are configured on paid plans so the API can run Alembic
-migrations and keep receipt files across restarts. The UI is a static site.
-Review [Render pricing](https://render.com/pricing) before creating resources;
-charges depend on your account, selected plans, storage, and usage. Render's
-free web services have an ephemeral filesystem, and free Postgres databases
-expire after 30 days, so they are not suitable for this data-persisting setup.
+Render's free API filesystem is temporary. FinFlow stores receipt uploads there,
+so do not rely on uploaded receipts being retained. The API's startup command
+runs Alembic migrations because Render only supports a separate pre-deploy
+command on paid web services. The migration command is safe to repeat: after
+the initial migration, later API starts should find the database up to date.
+
+Other free-tier constraints:
+
+- The free API can take about a minute to wake after inactivity. This is normal.
+- Free API instances share a monthly allowance of 750 instance hours per
+  workspace. If the allowance runs out, free web services are suspended until
+  the next month.
+- Render may restart free services or databases for maintenance.
+- Free Render Postgres has no backups and no managed connection pooling. It is
+  limited to one active free database per workspace.
+- Free web services cannot send outbound SMTP on ports 25, 465, or 587.
+  FinFlow's registration verification, password recovery, and email features
+  therefore won't send mail from this free API.
+- Static-site bandwidth and build-pipeline minutes are subject to your
+  workspace's included usage. Check the Render Dashboard's **Billing** page.
+
+See Render's current [free instance limits](https://render.com/docs/free)
+before deploying; Render can change its plans and limits.
 
 ## Before you start
 
-1. Create/sign in to [Render](https://dashboard.render.com/).
-2. Put this project in a GitHub repository that Render can access. Do not upload
-   `.env`, a local `.db` file, `node_modules`, `.venv`, or real receipt files.
-   The project's `.gitignore` excludes these.
-3. If you have existing local data, read [Existing local data](#existing-local-data)
-   before you switch users to the hosted app.
+1. Sign in to [Render](https://dashboard.render.com/).
+2. Make sure the project is in a GitHub repository Render can access. This
+   repository is already configured with a GitHub remote.
+3. Keep `.env`, local SQLite databases, receipt files, `.venv`, and
+   `node_modules` out of GitHub. Never paste `.env` values into the frontend or
+   commit them.
+4. If you have local data you want to keep, read
+   [Existing local data](#existing-local-data) before deploying.
 
 ### Push the project to GitHub (Windows PowerShell)
 
-Create an empty repository on GitHub (do not add a README or license there), then
-open PowerShell in this project folder and run:
+Open PowerShell in the project folder. Review what will be committed:
 
 ```powershell
-git init
+git status
+git check-ignore .env
+```
+
+`git check-ignore .env` should print `.env`. In `git status`, check that no
+`.env`, database file, receipt, `.venv`, or `node_modules` is staged. If a
+secret or private data file appears, stop and remove it from the commit before
+continuing.
+
+If you have not committed the current changes yet:
+
+```powershell
 git add .
 git status
-```
-
-Check `git status` carefully: `.env`, database files, and receipt images should
-not appear. If they do, stop and fix `.gitignore` before proceeding. Then commit
-and replace the URL with your own GitHub repository:
-
-```powershell
 git commit -m "Prepare FinFlow for Render"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
+git push
 ```
 
-If Git reports that this folder is already a repository, do not run `git init`;
-check `git status` and use the repository's existing remote/branch workflow.
+If Git asks you to set an upstream branch, use the command Git prints. If this
+is a different local copy without a GitHub remote, create an empty GitHub
+repository first, then connect it using Git's **HTTPS** or **SSH** remote
+instructions. Do not run `git init` in this existing repository.
 
-## Create the Render services
+## Create the free Render services
 
-1. In the Render Dashboard choose **New → Blueprint**.
-2. Connect your GitHub account, select the repository, and select the `main`
-   branch.
-3. Render finds the root `render.yaml` and shows the resources it will create.
-   Review the resources and costs before confirming.
-4. Render asks for `ADMIN_EMAIL` and `ADMIN_PASSWORD` because they are marked
-   private in the Blueprint. Enter the email you will use to sign in and a
-   unique password with at least 8 characters, including uppercase, lowercase,
-   a number, and a symbol. Do not use the example credentials from `.env.example`.
-5. Confirm the Blueprint and wait for the services to finish their first deploy.
-   The API's pre-deploy step runs `alembic upgrade head` before it starts.
+1. In the Render Dashboard, click **New → Blueprint**. Do not create a
+   standalone web service; the Blueprint creates and connects all three
+   resources for you.
+2. Connect GitHub if asked, then choose the `nisha2811/FinFlow` repository and
+   the branch containing your latest code (usually `main`).
+3. Render reads `render.yaml` from the repository root and shows the services
+   it will create. Confirm that the API and database plans say **Free** and
+   that no persistent disk is listed. Review the resources before continuing.
+4. Render asks for `ADMIN_EMAIL` and `ADMIN_PASSWORD`, which are intentionally
+   not stored in Git. Enter the email you will use to sign in and a unique
+   password with at least 8 characters, including uppercase, lowercase, a
+   number, and a symbol. Do not use the example credentials from
+   `.env.example`.
+5. Apply the Blueprint. Wait for the database, API, and static site to finish
+   creating and deploying. The API's **Logs** should show
+   `alembic upgrade head` completing before Uvicorn starts. The first build can
+   take several minutes.
 
-The API and UI URLs are initially configured as:
+### If the first deploy does not become live
 
-- UI: `https://finflow-ui.onrender.com`
+- Open the API service and inspect **Logs** for the first error. Confirm
+  `DATABASE_URL` is present in **Environment** and that the database finished
+  provisioning.
+- If Render says a service name is already in use, it may assign a different
+  public URL. Use the actual URLs shown in the service pages and follow
+  [If Render assigns different URLs](#if-render-assigns-different-urls).
+- If the database migration fails, do not set `AUTO_CREATE_TABLES=true`.
+  Check the API build/deploy logs and database status; correct the cause, then
+  use **Manual Deploy → Deploy latest commit**.
+
+## Connect the frontend and API
+
+The Blueprint uses these expected URLs when the service names are available:
+
+- Frontend: `https://finflow-ui.onrender.com`
 - API: `https://finflow-api.onrender.com`
+- API health endpoint: `https://finflow-api.onrender.com/health`
 
-If Render assigns different URLs (for example, because a name is unavailable),
-replace `https://finflow-ui.onrender.com` in the API's `FRONTEND_URL` and
-`CORS_ORIGINS` values, and replace the API URL in the UI's `VITE_API_URL`.
-`VITE_API_URL` is included in the frontend build, so changing it requires
-**Save, rebuild, and deploy** for the UI. The UI variable must end in
-`/api/v1`.
+### If Render assigns different URLs
 
-## Check that the deployment works
+Copy the actual URL from each service's Render page. In the API service's
+**Environment**, set both `FRONTEND_URL` and `CORS_ORIGINS` to the exact
+frontend origin, for example `https://your-ui-name.onrender.com`. Use only the
+scheme and hostname: no trailing slash and no path. Save changes and let the API
+redeploy.
 
-1. Open the API's **Logs** page. Confirm the migration command completed and
-   the service is live.
-2. Open `https://YOUR-API.onrender.com/health`. Expected response:
-   `{"status":"ok"}`.
-3. Open `https://YOUR-API.onrender.com/health/ready`. Expected response has
-   `"status":"ready"`. This checks the database connection.
-4. Open the UI's `onrender.com` URL. Register/sign in and try the main screens.
-   The initial administrator is created from the values you entered.
-5. Create a test expense, upload a small receipt, then open that receipt again.
-   After a later API restart/deploy, verify the receipt is still accessible.
+In the static site service's **Environment**, set `VITE_API_URL` to the API URL
+plus `/api/v1`, for example
+`https://your-api-name.onrender.com/api/v1`. Because this value is embedded
+during the frontend build, changing it requires a new static-site build and
+deploy. Save the change and choose **Manual Deploy → Deploy latest commit** if
+Render does not redeploy automatically.
 
-Production API documentation (`/docs`) is intentionally disabled by the app.
+If you change these values in Render's dashboard, also update `render.yaml` in
+GitHub to match. Otherwise, a later Blueprint sync may restore the values in
+the file.
 
-## Important settings and how to change them
+## Verify the deployment
 
-In the Render Dashboard, open a service and choose **Environment** to edit its
-environment variables.
+1. Open `https://YOUR-API.onrender.com/health`. Expect:
+   `{"status":"ok"}`. If it has been idle, wait for the service to wake.
+2. Open `https://YOUR-API.onrender.com/health/ready`. Expect a response with
+   `"status":"ready"`. This confirms the API can connect to PostgreSQL.
+3. Open the frontend's `onrender.com` URL. Register or sign in with the
+   administrator email and password entered during Blueprint creation.
+4. Create a test expense. You can try uploading a small test receipt, but treat
+   it as temporary. Do not upload a real receipt or other sensitive document.
+5. The production API's `/docs` endpoint is intentionally disabled.
 
-### Administrator
+## Admin password and environment variables
 
-`ADMIN_EMAIL` and `ADMIN_PASSWORD` seed the single administrator. Because
-`ADMIN_SYNC_ON_STARTUP=true`, the app syncs this administrator's email and
-password from these Render variables each time the API starts. If you change
-the admin password, update `ADMIN_PASSWORD` in Render as well or it will be
-reset to the configured value on a restart.
+To edit variables, open the relevant service in Render and choose
+**Environment**. The API uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` to seed the
+single administrator. Because `ADMIN_SYNC_ON_STARTUP=true`, FinFlow syncs the
+administrator with these variables each time the API starts. If you change
+the password in the app, update the Render variable too or it will be reset to
+the configured value at the next start.
 
-### Email and account registration
+The Blueprint generates `SECRET_KEY` for the API. Keep it private and do not
+change it casually: changing it invalidates existing login tokens.
 
-Email is not preconfigured. Without working SMTP settings, the seeded
-administrator can sign in, but public self-registration and password recovery
-cannot send verification/reset messages. To enable email, add these variables
-to the **API** service in Render:
+Email is not available on the free Render web service because outbound SMTP
+ports are blocked. The seeded administrator can sign in without email
+configuration, but verification and password-reset emails cannot be delivered.
 
-| Variable | Value |
-|---|---|
-| `MAIL_USERNAME` | SMTP account username |
-| `MAIL_PASSWORD` | SMTP password or provider app password |
-| `MAIL_FROM` | Verified sender email address |
-| `MAIL_FROM_NAME` | `FinFlow` (optional) |
-| `MAIL_SERVER` | SMTP server hostname |
-| `MAIL_PORT` | Provider's SMTP port, commonly `587` |
-| `MAIL_STARTTLS` | `true` for STARTTLS, commonly used with port `587` |
-| `MAIL_SSL_TLS` | `false` for STARTTLS; use `true` only for implicit TLS |
+## Moving beyond the free demo
 
-Use your email provider's SMTP instructions. Do not put credentials in the
-repository or in the frontend. Save and deploy the API after adding the
-variables. Free Render web services cannot send outbound SMTP on ports 465/587;
-this Blueprint uses a paid API service.
-
-### Receipts and backups
-
-The API writes receipt files to the mounted `receipts` disk. Do not remove the
-disk or change `UPLOAD_DIR` without migrating existing receipt files first.
-The disk is attached to one API instance, so keep the service at one instance.
-Render documents daily disk snapshots with seven-day retention; these do not
-replace a separate backup plan.
-
-PostgreSQL contains users, expenses, settings, and receipt file paths; the
-actual receipt files live on the disk. Back up both before making destructive
-changes. Review Render's [Postgres backup and recovery guide](https://render.com/docs/postgresql-backups)
-and [disk documentation](https://render.com/docs/disks).
-
-### Database migrations
-
-Normal Git deployments run `alembic upgrade head` as the API's pre-deploy
-command. Do not set `AUTO_CREATE_TABLES=true` in production. For local
-development, keep using `.env` and the existing SQLite configuration.
+Before putting real users or data on FinFlow, plan for persistent storage and
+backups. At minimum, the API needs a paid Render web service with a persistent
+disk for receipt uploads, and the database needs a plan without the free
+30-day expiry and with a suitable backup strategy. Review current
+[Render pricing](https://render.com/pricing),
+[Postgres documentation](https://render.com/docs/postgresql), and
+[persistent disk documentation](https://render.com/docs/disks) before
+upgrading. Do not assume upgrading one resource automatically upgrades the
+others.
 
 ## Existing local data
 
-Creating the Render database does **not** copy data from
-`expense_management.db` or `expense_management_backup.db`. The hosted app starts
-with a new PostgreSQL database and a newly seeded administrator. If you need to
-preserve local users, expenses, or receipt files, plan and test a separate
-SQLite-to-PostgreSQL data migration and copy the matching receipt files before
-pointing real users to Render. Do not commit the SQLite databases or receipts to
-GitHub as a migration method.
+Creating the Render database does **not** copy data from `expense_management.db`
+or `expense_management_backup.db`. The hosted app starts with a new PostgreSQL
+database and a newly seeded administrator. If you need to preserve local users,
+expenses, or receipt files, plan and test a separate SQLite-to-PostgreSQL data
+migration and copy the matching receipt files to persistent storage. Do not
+commit the SQLite databases or receipts to GitHub as a migration method.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| API deploy fails before starting | API logs; confirm the admin email/password meet the requirements and PostgreSQL is available. |
-| Migration step fails | API deploy logs; check that `DATABASE_URL` is set from `finflow-db` and the database is available. |
-| UI loads but API requests fail | Confirm the UI's `VITE_API_URL` is the API URL plus `/api/v1`; rebuild the UI after changing it. |
-| Browser reports a CORS error | Set API `CORS_ORIGINS` to the exact UI origin (scheme and hostname, no path or trailing slash), then redeploy the API. |
-| Verification/reset email is not received | Check that every required `MAIL_*` value is configured correctly and inspect API logs. |
-| Receipt disappears or returns 404 | Confirm the API disk is mounted and `UPLOAD_DIR` exactly matches its mount path. |
-| A local login does not work on Render | Render has a separate, new database unless you performed a data migration. Use the seeded Render administrator. |
+| The API seems slow on its first request | A free web service may be waking from sleep; allow about a minute. |
+| API deploy fails before starting | Check API logs, admin email/password requirements, and whether PostgreSQL is available. |
+| Migration step fails | Check API logs and confirm `DATABASE_URL` references `finflow-db`. The migration runs in the start command on free service. |
+| UI loads but API requests fail | Confirm `VITE_API_URL` is the API URL plus `/api/v1`, and redeploy the static site after changing it. |
+| Browser reports a CORS error | Set API `CORS_ORIGINS` and `FRONTEND_URL` to the exact frontend origin, then redeploy the API. |
+| Verification or reset email is not received | Render free web services cannot send SMTP over ports 25, 465, or 587. |
+| A receipt disappears or returns 404 | This is expected after a free API restart, redeploy, or spin-down; the free filesystem is temporary. |
+| Existing local login does not work | Render has a separate, new database unless you performed a data migration. Use the seeded Render administrator. |
+| Database becomes unavailable after a month | Free Render Postgres expires 30 days after creation. Upgrade it during the grace period to retain it; otherwise plan for the data to be deleted. |
 
-For Render's current behavior and limitations, see [Blueprints](https://render.com/docs/blueprint-spec),
-[persistent disks](https://render.com/docs/disks), and [free service limits](https://render.com/docs/free).
+Render references: [Blueprints](https://render.com/docs/blueprint-spec),
+[free instance limits](https://render.com/docs/free),
+[Postgres backups](https://render.com/docs/postgresql-backups), and
+[persistent disks](https://render.com/docs/disks).

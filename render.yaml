@@ -3,24 +3,18 @@ databases:
     databaseName: finflow
     user: finflow
     region: singapore
-    plan: 0.1c-256mb
-    diskSizeGB: 1
+    plan: free
 
 services:
   - type: web
     name: finflow-api
     runtime: python
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: alembic upgrade head
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
     healthCheckPath: /health/ready
     autoDeployTrigger: commit
-    disk:
-      name: receipts
-      mountPath: /opt/render/project/src/uploads/receipts
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
