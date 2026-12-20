@@ -1,8 +1,14 @@
 # Deploy FinFlow to Render (Free Plan)
 
 This is a first-time deployment walkthrough for Render's free services. It
-deploys the React/Vite frontend, FastAPI backend, and a Render PostgreSQL
-database using the root `render.yaml` Blueprint.
+deploys the React/Vite frontend, FastAPI backend, and PostgreSQL database by
+creating each service separately in the Render Dashboard. **You do not need to
+use a Blueprint.**
+
+A Blueprint is a way to create and manage services from `render.yaml`; it is
+not itself the hosting plan. Each resource still needs to be on a free plan.
+If the Blueprint flow is asking you to upgrade or is confusing, skip it and
+follow the manual steps below.
 
 > **Use this free setup for learning and demos only, not for real financial or
 > personal data.** Render's free PostgreSQL database expires 30 days after
@@ -11,13 +17,13 @@ database using the root `render.yaml` Blueprint.
 > whenever the API restarts, redeploys, or spins down. Free services are not a
 > reliable production or backup solution.
 
-## What the free Blueprint creates
+## What you will create
 
 | Resource | Render type | What to expect on free |
 |---|---|---|
-| `finflow-api` | Python web service | Sleeps after 15 minutes without traffic; first request after sleep can take about a minute. |
-| `finflow-ui` | Static site | Hosted free; the frontend itself does not sleep. |
-| `finflow-db` | PostgreSQL | 1 GB maximum and expires 30 days after creation. |
+| FinFlow API | Python web service | Sleeps after 15 minutes without traffic; first request after sleep can take about a minute. |
+| FinFlow UI | Static site | Hosted free; the frontend itself does not sleep. |
+| FinFlow database | PostgreSQL | 1 GB maximum and expires 30 days after creation. |
 
 Render's free API filesystem is temporary. FinFlow stores receipt uploads there,
 so do not rely on uploaded receipts being retained. The API's startup command
@@ -82,64 +88,118 @@ is a different local copy without a GitHub remote, create an empty GitHub
 repository first, then connect it using Git's **HTTPS** or **SSH** remote
 instructions. Do not run `git init` in this existing repository.
 
-## Create the free Render services
+## Create the free Render services manually
 
-1. In the Render Dashboard, click **New → Blueprint**. Do not create a
-   standalone web service; the Blueprint creates and connects all three
-   resources for you.
-2. Connect GitHub if asked, then choose the `nisha2811/FinFlow` repository and
-   the branch containing your latest code (usually `main`).
-3. Render reads `render.yaml` from the repository root and shows the services
-   it will create. Confirm that the API and database plans say **Free** and
-   that no persistent disk is listed. Review the resources before continuing.
-4. Render asks for `ADMIN_EMAIL` and `ADMIN_PASSWORD`, which are intentionally
-   not stored in Git. Enter the email you will use to sign in and a unique
-   password with at least 8 characters, including uppercase, lowercase, a
-   number, and a symbol. Do not use the example credentials from
-   `.env.example`.
-5. Apply the Blueprint. Wait for the database, API, and static site to finish
-   creating and deploying. The API's **Logs** should show
-   `alembic upgrade head` completing before Uvicorn starts. The first build can
-   take several minutes.
+Create the database first, then the API, then the frontend. Keep all three in
+the same Render region where possible. Render's free Postgres is limited to one
+active free database per workspace.
 
-### If the first deploy does not become live
+### 1. Create a PostgreSQL database
 
-- Open the API service and inspect **Logs** for the first error. Confirm
-  `DATABASE_URL` is present in **Environment** and that the database finished
-  provisioning.
-- If Render says a service name is already in use, it may assign a different
-  public URL. Use the actual URLs shown in the service pages and follow
-  [If Render assigns different URLs](#if-render-assigns-different-urls).
-- If the database migration fails, do not set `AUTO_CREATE_TABLES=true`.
-  Check the API build/deploy logs and database status; correct the cause, then
-  use **Manual Deploy → Deploy latest commit**.
+1. In the Render Dashboard, click **New → PostgreSQL**.
+2. Give it a name such as `finflow-db`, select a region, and choose the
+   **Free** plan. Check the estimated cost before creating it.
+3. Create the database and wait until its status is **Available**.
+4. Open the database's **Connect** page and copy its **Internal Database URL**.
+   Keep this URL private; you will add it to the API environment in the next
+   step. Do not put it in GitHub or in the frontend.
 
-## Connect the frontend and API
+The free database is limited to 1 GB, has no backups, and expires 30 days after
+creation. See [Free Postgres limits](https://render.com/docs/free#free-postgres).
 
-The Blueprint uses these expected URLs when the service names are available:
+### 2. Create the FastAPI web service
 
-- Frontend: `https://finflow-ui.onrender.com`
-- API: `https://finflow-api.onrender.com`
-- API health endpoint: `https://finflow-api.onrender.com/health`
+1. Click **New → Web Service**, connect GitHub if asked, and select the
+   `nisha2811/FinFlow` repository and the branch you pushed (usually `main`).
+2. Configure the service:
 
-### If Render assigns different URLs
+   | Setting | Value |
+   |---|---|
+   | Name | `finflow-api` (or another available name) |
+   | Language/runtime | Python 3 |
+   | Branch | The branch containing your deployment code |
+   | Root Directory | Leave blank |
+   | Build Command | `pip install -r requirements.txt` |
+   | Start Command | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers` |
+   | Instance Type | **Free** |
 
-Copy the actual URL from each service's Render page. In the API service's
-**Environment**, set both `FRONTEND_URL` and `CORS_ORIGINS` to the exact
-frontend origin, for example `https://your-ui-name.onrender.com`. Use only the
-scheme and hostname: no trailing slash and no path. Save changes and let the API
-redeploy.
+3. Before creating/deploying the service, add these environment variables in
+   the **Advanced** or **Environment Variables** section (the label can vary):
 
-In the static site service's **Environment**, set `VITE_API_URL` to the API URL
-plus `/api/v1`, for example
-`https://your-api-name.onrender.com/api/v1`. Because this value is embedded
-during the frontend build, changing it requires a new static-site build and
-deploy. Save the change and choose **Manual Deploy → Deploy latest commit** if
-Render does not redeploy automatically.
+   | Key | Value |
+   |---|---|
+   | `PYTHON_VERSION` | `3.12.10` |
+   | `ENVIRONMENT` | `production` |
+   | `AUTO_CREATE_TABLES` | `false` |
+   | `DATABASE_URL` | The Internal Database URL copied from the Render Postgres service |
+   | `SECRET_KEY` | A new random secret; generate it locally with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `ADMIN_NAME` | `FinFlow Administrator` |
+   | `ADMIN_EMAIL` | The email address you will use to sign in |
+   | `ADMIN_PASSWORD` | A unique password with 8+ characters, including uppercase, lowercase, a number, and a symbol |
+   | `AUTO_SEED_ADMIN` | `true` |
+   | `ADMIN_SYNC_ON_STARTUP` | `true` |
+   | `FRONTEND_URL` | Set this to the actual frontend URL after creating the static site |
+   | `CORS_ORIGINS` | Set this to the actual frontend URL after creating the static site |
+   | `UPLOAD_DIR` | `/opt/render/project/src/uploads/receipts` |
+   | `BACKGROUND_JOBS_ENABLED` | `true` |
 
-If you change these values in Render's dashboard, also update `render.yaml` in
-GitHub to match. Otherwise, a later Blueprint sync may restore the values in
-the file.
+   Do not use the example credentials in `.env.example`. The `SECRET_KEY`,
+   `DATABASE_URL`, and `ADMIN_PASSWORD` are secrets: enter them only in Render,
+   never in the code repository.
+
+4. Create the web service. In its **Logs**, wait for `alembic upgrade head` to
+   finish before Uvicorn starts. The migration runs on each free-service start
+   because Render only supports a separate pre-deploy command on paid web
+   services. Re-running Alembic after a successful migration should be a no-op.
+
+### 3. Create the React static site
+
+1. Click **New → Static Site**, connect the same GitHub repository, and select
+   the same branch.
+2. Configure:
+
+   | Setting | Value |
+   |---|---|
+   | Name | `finflow-ui` (or another available name) |
+   | Root Directory | `expense-management-ui` |
+   | Build Command | `npm ci && npm run build` |
+   | Publish Directory | `dist` |
+
+3. Add this environment variable before deploying:
+
+   | Key | Value |
+   |---|---|
+   | `VITE_API_URL` | The API service's URL followed by `/api/v1`, for example `https://finflow-api.onrender.com/api/v1` |
+
+   Use the API URL shown on the API service page, not necessarily the example
+   above. `VITE_API_URL` is included in the frontend build.
+4. Create the static site. In its **Redirects/Rewrites** settings, add a
+   **Rewrite** from `/*` to `/index.html` so the app's client-side routes work
+   on refresh.
+
+### 4. Connect the actual service URLs
+
+Copy the API and frontend URLs from their Render service pages. In the API
+service's **Environment**, set both `FRONTEND_URL` and `CORS_ORIGINS` to the
+exact frontend origin (scheme and hostname only, no path or trailing slash),
+for example `https://finflow-ui.onrender.com`. Save changes and redeploy the
+API.
+
+In the static site's **Environment**, confirm `VITE_API_URL` is the API URL
+plus `/api/v1`. Saving a changed Vite variable triggers a new build; if not,
+choose **Manual Deploy → Deploy latest commit**. If the names `finflow-api` or
+`finflow-ui` were unavailable, use Render's actual URLs everywhere.
+
+### If a service does not become live
+
+- Check that the selected instance type says **Free**. A paid instance choice
+  is separate from the GitHub/Blueprint workflow.
+- Check API **Logs** for the first error. Confirm the database is **Available**
+  and that `DATABASE_URL` is the database's Internal Database URL.
+- If the migration fails, do not set `AUTO_CREATE_TABLES=true`. Correct the
+  issue shown in the logs, then use **Manual Deploy → Deploy latest commit**.
+- If the UI loads but requests fail, verify `VITE_API_URL`, `FRONTEND_URL`,
+  and `CORS_ORIGINS`, then redeploy the affected service.
 
 ## Verify the deployment
 
@@ -147,8 +207,8 @@ the file.
    `{"status":"ok"}`. If it has been idle, wait for the service to wake.
 2. Open `https://YOUR-API.onrender.com/health/ready`. Expect a response with
    `"status":"ready"`. This confirms the API can connect to PostgreSQL.
-3. Open the frontend's `onrender.com` URL. Register or sign in with the
-   administrator email and password entered during Blueprint creation.
+3. Open the frontend's `onrender.com` URL. Sign in with the administrator
+   email and password you entered in the API environment variables.
 4. Create a test expense. You can try uploading a small test receipt, but treat
    it as temporary. Do not upload a real receipt or other sensitive document.
 5. The production API's `/docs` endpoint is intentionally disabled.
@@ -162,8 +222,8 @@ administrator with these variables each time the API starts. If you change
 the password in the app, update the Render variable too or it will be reset to
 the configured value at the next start.
 
-The Blueprint generates `SECRET_KEY` for the API. Keep it private and do not
-change it casually: changing it invalidates existing login tokens.
+Keep `SECRET_KEY` private and do not change it casually: changing it invalidates
+existing login tokens.
 
 Email is not available on the free Render web service because outbound SMTP
 ports are blocked. The seeded administrator can sign in without email
@@ -204,7 +264,10 @@ commit the SQLite databases or receipts to GitHub as a migration method.
 | Existing local login does not work | Render has a separate, new database unless you performed a data migration. Use the seeded Render administrator. |
 | Database becomes unavailable after a month | Free Render Postgres expires 30 days after creation. Upgrade it during the grace period to retain it; otherwise plan for the data to be deleted. |
 
-Render references: [Blueprints](https://render.com/docs/blueprint-spec),
+Render references: [Web Services](https://render.com/docs/web-services),
+[Static Sites](https://render.com/docs/static-sites),
+[Postgres](https://render.com/docs/postgresql),
+[Blueprints](https://render.com/docs/blueprint-spec),
 [free instance limits](https://render.com/docs/free),
 [Postgres backups](https://render.com/docs/postgresql-backups), and
 [persistent disks](https://render.com/docs/disks).
