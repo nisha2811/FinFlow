@@ -2,8 +2,10 @@
 import html
 import logging
 import uuid
-from email.message import EmailMessage
-from email.utils import formataddr
+import base64
+import httpx
+# from email.message import EmailMessage
+# from email.utils import formataddr
 
 import aiosmtplib
 from sqlalchemy.orm import Session
@@ -56,34 +58,109 @@ def render(heading: str, paragraphs: list[str], button_label: str | None = None,
     </body></html>"""
 
 
-async def deliver(to: str, subject: str, html_body: str, attachment: tuple[str, bytes] | None = None) -> bool:
+# async def deliver(to: str, subject: str, html_body: str, attachment: tuple[str, bytes] | None = None) -> bool:
+#     if not settings.mail_enabled:
+#         logger.warning("Mail is not configured; skipped email '%s'.", subject)
+#         return False
+#     message = EmailMessage()
+#     message["From"] = formataddr((settings.MAIL_FROM_NAME, settings.MAIL_FROM))
+#     message["To"] = to
+#     message["Subject"] = subject
+#     message.set_content("Open this message in an HTML-capable email client.")
+#     message.add_alternative(html_body, subtype="html")
+#     if attachment:
+#         name, data = attachment
+#         message.add_attachment(data, maintype="application", subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=name)
+#     try:
+#         await aiosmtplib.send(
+#             message,
+#             hostname=settings.MAIL_SERVER,
+#             port=settings.MAIL_PORT,
+#             username=settings.MAIL_USERNAME,
+#             password=settings.MAIL_PASSWORD,
+#             start_tls=settings.MAIL_STARTTLS and not settings.MAIL_SSL_TLS,
+#             use_tls=settings.MAIL_SSL_TLS,
+#             timeout=20,
+#         )
+#         return True
+#     except Exception:  # noqa: BLE001 - mail problems must never break a request
+#         logger.exception("Failed to send email '%s'", subject)
+#         return False
+
+async def deliver(
+    to: str,
+    subject: str,
+    html_body: str,
+    attachment: tuple[str, bytes] | None = None,
+) -> bool:
+    """
+    Send transactional emails through Brevo HTTPS API.
+    Works on Render without outbound SMTP access.
+    """
     if not settings.mail_enabled:
-        logger.warning("Mail is not configured; skipped email '%s'.", subject)
-        return False
-    message = EmailMessage()
-    message["From"] = formataddr((settings.MAIL_FROM_NAME, settings.MAIL_FROM))
-    message["To"] = to
-    message["Subject"] = subject
-    message.set_content("Open this message in an HTML-capable email client.")
-    message.add_alternative(html_body, subtype="html")
-    if attachment:
-        name, data = attachment
-        message.add_attachment(data, maintype="application", subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=name)
-    try:
-        await aiosmtplib.send(
-            message,
-            hostname=settings.MAIL_SERVER,
-            port=settings.MAIL_PORT,
-            username=settings.MAIL_USERNAME,
-            password=settings.MAIL_PASSWORD,
-            start_tls=settings.MAIL_STARTTLS and not settings.MAIL_SSL_TLS,
-            use_tls=settings.MAIL_SSL_TLS,
-            timeout=20,
+        logger.error(
+            "Brevo email is not configured. Email skipped: %s",
+            subject,
         )
-        return True
-    except Exception:  # noqa: BLE001 - mail problems must never break a request
-        logger.exception("Failed to send email '%s'", subject)
         return False
+
+    payload = {
+        "sender": {
+            "name": settings.MAIL_FROM_NAME,
+            "email": settings.MAIL_FROM,
+        },
+        "to": [{"email": to}],
+        "subject": subject,
+        "htmlContent": html_body,
+        "textContent": "Please open this email in an HTML-compatible email client.",
+    }
+
+    if attachment:
+        filename, file_data = attachment
+        payload["attachment"] = [{
+            "name": filename,
+            "content": base64.b64encode(file_data).decode("ascii"),
+        }]
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "accept": "application/json",
+                    "api-key": settings.BREVO_API_KEY,
+                    "content-type": "application/json",
+                },
+                json=payload,
+            )
+
+            response.raise_for_status()
+
+            result = response.json()
+            logger.info(
+                "Brevo accepted email '%s' for %s. Message ID: %s",
+                subject,
+                to,
+                result.get("messageId"),
+            )
+            return True
+
+    except httpx.HTTPStatusError as exc:
+        logger.error(
+            "Brevo rejected email '%s'. HTTP %s: %s",
+            subject,
+            exc.response.status_code,
+            exc.response.text[:1000],
+        )
+        return False
+
+    except Exception:
+        logger.exception(
+            "Brevo email delivery failed for '%s'",
+            subject,
+        )
+        return False
+
 
 
 async def send_reset_email(email: str, reset_link: str) -> bool:

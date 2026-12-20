@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./expense_management.db"
     DATABASE_URL_UNPOOLED: str = ""
     AUTO_CREATE_TABLES: bool = True
+    BREVO_API_KEY: str = ""
 
     # --- Auth --------------------------------------------------------------
     SECRET_KEY: str = ""
@@ -50,7 +51,7 @@ class Settings(BaseSettings):
     # --- Mail (optional) ---------------------------------------------------
     MAIL_USERNAME: str = ""
     MAIL_PASSWORD: str = ""
-    MAIL_FROM: str = "noreply@example.com"
+    MAIL_FROM: str = ""
     MAIL_PORT: int = 587
     MAIL_SERVER: str = "smtp.gmail.com"
     MAIL_FROM_NAME: str = "FinFlow"
@@ -108,7 +109,7 @@ class Settings(BaseSettings):
 
     @property
     def mail_enabled(self) -> bool:
-        return bool(self.MAIL_USERNAME and self.MAIL_PASSWORD)
+         return bool(self.BREVO_API_KEY and self.MAIL_FROM)
 
     @property
     def max_receipt_bytes(self) -> int:
