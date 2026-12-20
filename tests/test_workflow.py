@@ -342,8 +342,8 @@ def test_email_outbox_respects_preferences_and_delivers(client, team, monkeypatc
     from app.core import email as mail
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "sender@example.com")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "not-a-real-password")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-brevo-api-key")
+    monkeypatch.setattr(settings, "MAIL_FROM", "sender@example.com")
     sent = []
 
     async def fake_deliver(to, subject, html, attachment=None):
@@ -376,8 +376,8 @@ def test_daily_digest_is_sent_once(client, team, monkeypatch, admin_headers):
     from app.core.config import settings
     from app.services.jobs import send_digests
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "sender@example.com")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "not-a-real-password")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-brevo-api-key")
+    monkeypatch.setattr(settings, "MAIL_FROM", "sender@example.com")
     client.put("/api/v1/settings", headers=admin_headers, json={"digest_hour_utc": 0})
     _expense(client, team)
     db = SessionLocal()
@@ -390,8 +390,8 @@ def test_monthly_report_attachment(client, team, monkeypatch):
     from app.core.config import settings
     from app.services.jobs import send_report_to
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "sender@example.com")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "not-a-real-password")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-brevo-api-key")
+    monkeypatch.setattr(settings, "MAIL_FROM", "sender@example.com")
     _expense(client, team)
     db = SessionLocal()
     from app.models.user import User

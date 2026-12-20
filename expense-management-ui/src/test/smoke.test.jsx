@@ -148,12 +148,43 @@ describe("expense budget preview", () => {
   });
 });
 
+// describe("email verification page", () => {
+//   it("confirms a valid link and offers sign-in", async () => {
+//     window.history.pushState({}, "", "/verify-email/test-token");
+//     render(<ColorModeProvider><ToastProvider><AuthProvider><SettingsProvider><App /></SettingsProvider></AuthProvider></ToastProvider></ColorModeProvider>);
+//     await screen.findByText("Email verified");
+//     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+//   });
+// });
 describe("email verification page", () => {
-  it("confirms a valid link and offers sign-in", async () => {
+  it("verifies a valid link and redirects to login with a success message", async () => {
     window.history.pushState({}, "", "/verify-email/test-token");
-    render(<ColorModeProvider><ToastProvider><AuthProvider><SettingsProvider><App /></SettingsProvider></AuthProvider></ToastProvider></ColorModeProvider>);
-    await screen.findByText("Email verified");
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+
+    render(
+      <ColorModeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <SettingsProvider>
+              <App />
+            </SettingsProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </ColorModeProvider>
+    );
+
+    // Verification API succeeds and the page redirects to /login?verified=true.
+    expect(
+      await screen.findByRole("status")
+    ).toHaveTextContent(
+      "Email verified successfully. Your account is active — sign in to continue."
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Sign in" })
+    ).toBeInTheDocument();
+
+    expect(window.location.pathname).toBe("/login");
+    expect(window.location.search).toBe("?verified=true");
   });
 });
 
