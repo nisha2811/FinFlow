@@ -109,7 +109,8 @@ class Settings(BaseSettings):
 
     @property
     def mail_enabled(self) -> bool:
-         return bool(self.BREVO_API_KEY and self.MAIL_FROM)
+        """True when Brevo's HTTPS transactional-email API is configured."""
+        return bool(self.BREVO_API_KEY.strip() and self.MAIL_FROM.strip())
 
     @property
     def max_receipt_bytes(self) -> int:

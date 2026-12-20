@@ -16,9 +16,13 @@ export default function VerifyEmail() {
     if (started.current) return;
     started.current = true;
     api.post("/auth/verify-email", { token })
-      .then(() => setState({ loading: false, error: "" }))
+      .then(() => {
+        // The backend marks the account verified. Send the user to the real
+        // login route; do not create a session automatically.
+        navigate("/login?verified=true", { replace: true });
+      })
       .catch((error) => setState({ loading: false, error: getErrorMessage(error, "This verification link is invalid or has expired.") }));
-  }, [token]);
+  }, [token, navigate]);
 
   return (
     <AuthShell

@@ -9,8 +9,8 @@ from tests.conftest import ADMIN_EMAIL, USER_PASSWORD
 def configured_test_mail(monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "test-sender@example.com")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "test-password")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-brevo-api-key")
+    monkeypatch.setattr(settings, "MAIL_FROM", "test-sender@example.com")
 
     async def fake_reset_email(*_args, **_kwargs):
         return True
@@ -59,8 +59,8 @@ def test_register_and_login(client):
 def test_registration_requires_configured_email(client, monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "")
+    monkeypatch.setattr(settings, "MAIL_FROM", "")
     _, response = _register(client)
     assert response.status_code == 503
 
@@ -170,8 +170,8 @@ def test_forgot_password_never_reveals_account_existence(client):
 def test_forgot_password_reports_missing_email_configuration(client, monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "MAIL_USERNAME", "")
-    monkeypatch.setattr(settings, "MAIL_PASSWORD", "")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "")
+    monkeypatch.setattr(settings, "MAIL_FROM", "")
     response = client.post("/api/v1/auth/forgot-password", json={"email": "person@example.com"})
     assert response.status_code == 503
 

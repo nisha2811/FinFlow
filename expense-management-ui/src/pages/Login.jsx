@@ -64,6 +64,9 @@ export default function Login() {
       footer={<Typography color="text.secondary">New to FinFlow? <MuiLink component={Link} to="/register" underline="hover" sx={{ fontWeight: 700 }}>Create an account</MuiLink></Typography>}
     >
       <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.5 }}>
+        {new URLSearchParams(location.search).get("verified") === "true" && !error && (
+          <Alert severity="success" role="status">Email verified successfully. Your account is active — sign in to continue.</Alert>
+        )}
         {error && (
           <Alert
             severity={verificationSent ? "success" : "error"}
