@@ -26,7 +26,7 @@ const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 /* ------------------------------------------------------------------ planner calculator */
 function Stat({ label, value, sub }) {
   return (
-    <Box sx={{ p: 2, borderRadius: 3, bgcolor: "action.hover" }}>
+    <Box sx={{ p: 2, borderRadius: 1, bgcolor: "action.hover" }}>
       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: ".05em" }}>{label}</Typography>
       <Typography variant="h6" sx={{ fontVariantNumeric: "tabular-nums" }}>{value}</Typography>
       {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}

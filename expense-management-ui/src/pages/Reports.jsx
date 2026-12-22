@@ -99,7 +99,7 @@ export default function Reports() {
           <Typography variant="h6" sx={{ fontSize: "1.05rem", mb: 2 }}>This month vs earlier</Typography>
           <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" } }}>
             {[["This month", data.comparison.current_month], ["Last month", data.comparison.previous_month], ["Same month last year", data.comparison.same_month_last_year]].map(([label, p]) => (
-              <Box key={label} sx={{ p: 2, borderRadius: 3, bgcolor: "action.hover" }}>
+              <Box key={label} sx={{ p: 2, borderRadius: 1, bgcolor: "action.hover" }}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: "uppercase" }}>{label}</Typography>
                 <Typography variant="h5">{formatCurrencyWhole(p.amount)}</Typography>
                 <Typography variant="caption" color="text.secondary">{p.count} claims</Typography>

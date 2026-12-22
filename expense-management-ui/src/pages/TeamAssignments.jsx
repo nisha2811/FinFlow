@@ -73,7 +73,7 @@ export default function TeamAssignments() {
                   <AnimatePresence>
                     {unassigned.map((emp) => (
                       <motion.div key={emp.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, borderRadius: 3, border: 1, borderColor: "divider", flexWrap: "wrap" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, borderRadius: 1, border: 1, borderColor: "divider", flexWrap: "wrap" }}>
                           <UserAvatar name={emp.name} />
                           <Box sx={{ flex: 1, minWidth: 140 }}><Typography noWrap sx={{ fontWeight: 600 }}>{emp.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{emp.email}</Typography></Box>
                           {pick(emp, "Assign to")}

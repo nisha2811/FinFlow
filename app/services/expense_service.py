@@ -94,7 +94,6 @@ def serialize_expense(expense: Expense, viewer: Viewer | None = None) -> dict:
         "escalated_at": expense.escalated_at, "submitted_at": expense.submitted_at,
         "flags": parse_flags(expense),
         "paid_at": expense.paid_at, "paid_by": expense.paid_by, "payment_reference": expense.payment_reference,
-        "report_id": expense.report_id, "report_title": expense.report.title if expense.report else None,
         "deleted_at": expense.deleted_at,
         "expense_date": expense.expense_date, "created_at": expense.created_at, "updated_at": expense.updated_at,
     }

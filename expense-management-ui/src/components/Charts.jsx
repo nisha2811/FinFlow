@@ -26,7 +26,7 @@ function TooltipCard({ active, payload, label, valueLabel = "Amount" }) {
   const theme = useTheme();
   if (!active || !payload?.length) return null;
   return (
-    <Box sx={{ ...theme.custom.glass, background: theme.custom.dark ? "rgba(17,24,50,.97)" : "rgba(255,255,255,.97)", borderRadius: 3, p: 1.5, boxShadow: theme.custom.shadow.lg, minWidth: 140 }}>
+    <Box sx={{ ...theme.custom.glass, background: theme.custom.dark ? "rgba(17,24,50,.97)" : "rgba(255,255,255,.97)", borderRadius: 1, p: 1.5, boxShadow: theme.custom.shadow.lg, minWidth: 140 }}>
       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{label ?? payload[0].name}</Typography>
       {payload.map((entry) => (
         <Box key={entry.dataKey || entry.name} sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.25 }}>
@@ -114,10 +114,10 @@ export function RankedBars({ items = [], valueFormat = formatCurrencyWhole, colo
             <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{item.label}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{valueFormat(item.value)}{item.meta ? ` · ${item.meta}` : ""}</Typography>
           </Box>
-          <Box sx={{ height: 8, borderRadius: 9, bgcolor: "action.hover", overflow: "hidden" }}>
+          <Box sx={{ height: 8, borderRadius: 1, bgcolor: "action.hover", overflow: "hidden" }}>
             <Box
               sx={{
-                height: "100%", borderRadius: 9, width: `${(item.value / max) * 100}%`, bgcolor: item.color || chartColors[(index + colorOffset) % chartColors.length],
+                height: "100%", borderRadius: 1, width: `${(item.value / max) * 100}%`, bgcolor: item.color || chartColors[(index + colorOffset) % chartColors.length],
                 transformOrigin: "left", animation: "ff-grow .9s cubic-bezier(.22,1,.36,1) both", animationDelay: `${index * 80}ms`,
                 "@keyframes ff-grow": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
               }}

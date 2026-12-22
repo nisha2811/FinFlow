@@ -78,7 +78,7 @@ export default function ExpenseList({
                       <TableCell sx={{ maxWidth: 320 }}>
                         <Box sx={{ display: "flex", alignItems: "center" }}><Typography noWrap sx={{ fontWeight: 600 }}>{e.title}</Typography><FlagBadge flags={e.flags} /></Box>
                         <Typography variant="caption" color="text.secondary" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                          {e.category}{e.report_title ? ` · ${e.report_title}` : ""}{e.has_receipt && <AttachFileRoundedIcon sx={{ fontSize: 13 }} />}
+                          {e.category}{e.has_receipt && <AttachFileRoundedIcon sx={{ fontSize: 13 }} />}
                         </Typography>
                       </TableCell>
                       {showEmployee && <TableCell><Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}><UserAvatar name={e.employee_name} size={30} /><Box sx={{ minWidth: 0 }}><Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>{e.employee_name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{e.employee_email}</Typography></Box></Box></TableCell>}

@@ -28,7 +28,7 @@ function Basic() {
   };
   return (
     <Box>
-      <Box sx={{ p: 2, mb: 1.5, borderRadius: 2, bgcolor: "action.hover", textAlign: "right", minHeight: 78 }}>
+      <Box sx={{ p: 2, mb: 1.5, borderRadius: 1, bgcolor: "action.hover", textAlign: "right", minHeight: 78 }}>
         <Typography variant="body2" color="text.secondary" sx={{ minHeight: 22, wordBreak: "break-all" }}>{expr || "0"}</Typography>
         <Typography variant="h5" sx={{ fontVariantNumeric: "tabular-nums" }}>{result != null ? result.toLocaleString("en-IN") : "—"}</Typography>
       </Box>
@@ -58,7 +58,7 @@ function Currency() {
         <IconButton onClick={() => { setFrom(to); setTo(from); }} aria-label="Swap currencies"><SwapVertRoundedIcon /></IconButton>
         <TextField select size="small" label="To" value={to} onChange={(e) => setTo(e.target.value)}>{currencies.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField>
       </Box>
-      <Box sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover", textAlign: "center" }}>
+      <Box sx={{ p: 2, borderRadius: 1, bgcolor: "action.hover", textAlign: "center" }}>
         <Typography variant="h5">{to === "INR" ? formatCurrency(value) : `${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${to}`}</Typography>
         <Typography variant="caption" color="text.secondary">1 {from} = {((rates[from] || 0) / (rates[to] || 1)).toLocaleString("en-IN", { maximumFractionDigits: 4 })} {to}</Typography>
       </Box>
@@ -83,7 +83,7 @@ function TaxSplit() {
         <TextField label="Split between" type="number" size="small" value={people} onChange={(e) => setPeople(e.target.value)} />
         <TextField label="Tip %" type="number" size="small" value={tip} onChange={(e) => setTip(e.target.value)} />
       </Box>
-      <Box sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover", display: "grid", gap: 0.75 }}>
+      <Box sx={{ p: 2, borderRadius: 1, bgcolor: "action.hover", display: "grid", gap: 0.75 }}>
         {[["Amount before tax", formatCurrency(base)], ["Tax included", formatCurrency(tax)], ["Total with tip", formatCurrency(total)]].map(([k, v]) => (
           <Box key={k} sx={{ display: "flex", justifyContent: "space-between" }}><Typography variant="body2" color="text.secondary">{k}</Typography><Typography variant="body2" sx={{ fontWeight: 700 }}>{v}</Typography></Box>
         ))}

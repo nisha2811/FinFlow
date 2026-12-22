@@ -24,12 +24,12 @@ export function PasswordStrength({ value }) {
   return (
     <Box sx={{ mt: 1.25 }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-        <Box sx={{ flex: 1, height: 6, borderRadius: 9, bgcolor: "action.hover", overflow: "hidden" }}>
+        <Box sx={{ flex: 1, height: 6, borderRadius: 1, bgcolor: "action.hover", overflow: "hidden" }}>
           <motion.div
             initial={false}
             animate={{ width: `${(passed / passwordRules.length) * 100}%`, backgroundColor: colors[passed] }}
             transition={{ duration: 0.35 }}
-            style={{ height: "100%", borderRadius: 9 }}
+            style={{ height: "100%", borderRadius: 8 }}
           />
         </Box>
         <Typography variant="caption" sx={{ fontWeight: 700, color: colors[passed], minWidth: 54, textAlign: "right" }}>{labels[passed]}</Typography>
@@ -39,7 +39,7 @@ export function PasswordStrength({ value }) {
           const ok = rule.test(value);
           const Icon = ok ? CheckRoundedIcon : CircleOutlinedIcon;
           return (
-            <Box key={rule.key} sx={{ display: "inline-flex", alignItems: "center", gap: 0.4, px: 1, py: 0.25, borderRadius: 2, fontSize: 11.5, fontWeight: 600, color: ok ? "success.main" : "text.secondary", bgcolor: "action.hover", transition: "color .2s" }}>
+            <Box key={rule.key} sx={{ display: "inline-flex", alignItems: "center", gap: 0.4, px: 1, py: 0.25, borderRadius: 1, fontSize: 11.5, fontWeight: 600, color: ok ? "success.main" : "text.secondary", bgcolor: "action.hover", transition: "color .2s" }}>
               <Icon sx={{ fontSize: 13 }} /> {rule.label}
             </Box>
           );

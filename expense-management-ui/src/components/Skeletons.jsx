@@ -18,7 +18,7 @@ export function CardSkeleton({ height = 320 }) {
   return (
     <Surface sx={{ p: 3 }}>
       <Skeleton width="40%" height={24} />
-      <Skeleton variant="rounded" height={height} sx={{ mt: 2, borderRadius: 3 }} />
+      <Skeleton variant="rounded" height={height} sx={{ mt: 2, borderRadius: 1 }} />
     </Surface>
   );
 }
@@ -30,7 +30,7 @@ export function RowsSkeleton({ rows = 6 }) {
         <Box key={i} sx={{ display: "flex", gap: 2, alignItems: "center" }}>
           <Skeleton variant="circular" width={38} height={38} />
           <Box sx={{ flex: 1 }}><Skeleton width="38%" /><Skeleton width="22%" height={14} /></Box>
-          <Skeleton width={90} height={28} sx={{ borderRadius: 2 }} />
+          <Skeleton width={90} height={28} sx={{ borderRadius: 1 }} />
         </Box>
       ))}
     </Box>

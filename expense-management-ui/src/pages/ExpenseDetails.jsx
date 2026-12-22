@@ -105,7 +105,7 @@ export default function ExpenseDetails() {
   });
 
   if (error) return <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => navigate(-1)}>Go back</Button>}>{error}</Alert>;
-  if (!expense) return <Box sx={{ display: "grid", gap: 3 }}><Skeleton width={320} height={48} /><Skeleton variant="rounded" height={420} sx={{ borderRadius: 5 }} /></Box>;
+  if (!expense) return <Box sx={{ display: "grid", gap: 3 }}><Skeleton width={320} height={48} /><Skeleton variant="rounded" height={420} sx={{ borderRadius: 1 }} /></Box>;
 
   const isOwner = expense.employee_id === user.id;
   const back = role === "EMPLOYEE" ? "/expenses" : "/approvals";
@@ -179,7 +179,6 @@ export default function ExpenseDetails() {
               <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, 1fr)" } }}>
                 <Meta label="Category">{expense.category}</Meta>
                 <Meta label="Expense date">{expense.expense_date ? formatDate(expense.expense_date) : null}</Meta>
-                <Meta label="Report">{expense.report_title}</Meta>
                 <Meta label="Employee"><Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><UserAvatar name={expense.employee_name} size={26} /><span>{expense.employee_name}</span></Box></Meta>
                 <Meta label="Department">{expense.department}</Meta>
                 {expense.manager_approved_by && <Meta label="Manager approved">{expense.manager_approved_by}</Meta>}
@@ -189,13 +188,13 @@ export default function ExpenseDetails() {
               {expense.description && <Box sx={{ mt: 3 }}><Meta label="Description"><Typography sx={{ fontWeight: 400, whiteSpace: "pre-wrap" }}>{expense.description}</Typography></Meta></Box>}
               {expense.flags.length > 0 && <Box sx={{ mt: 3 }}><FlagList flags={expense.flags} /></Box>}
               {expense.review_comment && (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 3, bgcolor: (t) => alpha(expense.status === "REJECTED" ? t.palette.error.main : t.palette.success.main, 0.1), borderLeft: 4, borderColor: expense.status === "REJECTED" ? "error.main" : "success.main" }}>
+                <Box sx={{ mt: 3, p: 2, borderRadius: 1, bgcolor: (t) => alpha(expense.status === "REJECTED" ? t.palette.error.main : t.palette.success.main, 0.1), borderLeft: 4, borderColor: expense.status === "REJECTED" ? "error.main" : "success.main" }}>
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>REVIEWER NOTE</Typography>
                   <Typography>{expense.review_comment}</Typography>
                 </Box>
               )}
               {expense.status === "PAID" && (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 3, bgcolor: (t) => alpha(statusColors.PAID, t.custom.dark ? 0.18 : 0.1), borderLeft: 4, borderColor: statusColors.PAID }}>
+                <Box sx={{ mt: 3, p: 2, borderRadius: 1, bgcolor: (t) => alpha(statusColors.PAID, t.custom.dark ? 0.18 : 0.1), borderLeft: 4, borderColor: statusColors.PAID }}>
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>REIMBURSED</Typography>
                   <Typography>Paid on {formatDate(expense.paid_at)} by {expense.paid_by} · Ref <b>{expense.payment_reference}</b></Typography>
                 </Box>
@@ -216,7 +215,7 @@ export default function ExpenseDetails() {
                     return (
                       <Box key={c.id} sx={{ display: "flex", gap: 1.5 }}>
                         <UserAvatar name={c.author} size={34} />
-                        <Box sx={{ flex: 1, p: 1.5, borderRadius: 3, bgcolor: (t) => (info ? alpha(statusColors.NEEDS_INFO, 0.12) : t.custom.surfaceAlt), border: info ? "1px solid rgba(14,165,233,.35)" : "none" }}>
+                        <Box sx={{ flex: 1, p: 1.5, borderRadius: 1, bgcolor: (t) => (info ? alpha(statusColors.NEEDS_INFO, 0.12) : t.custom.surfaceAlt), border: info ? "1px solid rgba(14,165,233,.35)" : "none" }}>
                           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.25 }}>
                             <Typography variant="body2" sx={{ fontWeight: 700 }}>{c.author}</Typography>
                             <RoleChip role={c.author_role} />
@@ -270,9 +269,9 @@ export default function ExpenseDetails() {
               )}
             </Box>
             {!expense.has_receipt ? <EmptyState compact icon={ImageNotSupportedRoundedIcon} title="No receipt attached" />
-              : !receipt ? <Skeleton variant="rounded" height={380} sx={{ borderRadius: 3 }} />
-              : receipt.type === "application/pdf" ? <Box component="iframe" title="Receipt" src={receipt.url} sx={{ width: "100%", height: 520, border: 0, borderRadius: 3, bgcolor: "action.hover" }} />
-              : <Box component="img" src={receipt.url} alt="Receipt" sx={{ width: "100%", maxHeight: 560, objectFit: "contain", borderRadius: 3, bgcolor: "action.hover" }} />}
+              : !receipt ? <Skeleton variant="rounded" height={380} sx={{ borderRadius: 1 }} />
+              : receipt.type === "application/pdf" ? <Box component="iframe" title="Receipt" src={receipt.url} sx={{ width: "100%", height: 520, border: 0, borderRadius: 1, bgcolor: "action.hover" }} />
+              : <Box component="img" src={receipt.url} alt="Receipt" sx={{ width: "100%", maxHeight: 560, objectFit: "contain", borderRadius: 1, bgcolor: "action.hover" }} />}
           </Surface>
         </Item>
       </Box>

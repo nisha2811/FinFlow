@@ -278,31 +278,8 @@ def test_pending_expense_cannot_be_paid(client, team, admin_headers):
     assert result["failed"] and not result["succeeded"]
 
 
-# ----------------------------------------------------------------- expense reports
-def test_expense_report_groups_and_submits_drafts(client, team):
-    report = client.post("/api/v1/expense-reports", headers=team["employee"], json={"title": "Mumbai client visit"}).json()
-    ids = []
-    for amount in (100, 250):
-        r = client.post("/api/v1/expenses/create-with-receipt", headers=team["employee"], files={"file": ("r.png", io.BytesIO(PNG), "image/png")},
-                        data={"title": f"Trip {amount}", "amount": str(amount), "category": "Travel", "save_as_draft": "true", "report_id": report["id"]})
-        assert r.status_code == 200, r.text
-        ids.append(r.json()["id"])
-    detail = client.get(f"/api/v1/expense-reports/{report['id']}", headers=team["employee"]).json()
-    assert detail["count"] == 2 and detail["total"] == 350
-
-    submitted = client.post(f"/api/v1/expense-reports/{report['id']}/submit", headers=team["employee"])
-    assert submitted.status_code == 200 and submitted.json()["status"] == "SUBMITTED"
-    assert all(_get(client, team["manager"], i)["status"] == "PENDING" for i in ids)
-    assert any(r["id"] == report["id"] for r in client.get("/api/v1/expense-reports", headers=team["manager"]).json())
-    assert client.get(f"/api/v1/expense-reports/{report['id']}/export", headers=team["manager"]).content[:2] == b"PK"
-    assert client.post(f"/api/v1/expense-reports/{report['id']}/submit", headers=team["employee"]).status_code == 400
-
-
-def test_empty_report_cannot_be_submitted_and_others_cannot_touch_it(client, team, make_user):
-    report = client.post("/api/v1/expense-reports", headers=team["employee"], json={"title": "Empty one"}).json()
-    assert client.post(f"/api/v1/expense-reports/{report['id']}/submit", headers=team["employee"]).status_code == 422
-    _, _, stranger = make_user("EMPLOYEE")
-    assert client.delete(f"/api/v1/expense-reports/{report['id']}", headers=stranger).status_code == 404
+def test_expense_report_api_is_removed(client, team):
+    assert client.get("/api/v1/expense-reports", headers=team["employee"]).status_code == 404
 
 
 # ----------------------------------------------------------------- settings

@@ -63,7 +63,7 @@ export default function Dashboard() {
     <Stagger sx={{ display: "grid", gap: 3 }}>
       {/* Hero */}
       <Item>
-        <Box sx={{ position: "relative", overflow: "hidden", borderRadius: 6, p: { xs: 3, md: 4.5 }, color: "#fff", background: (t) => t.custom.gradients.hero, boxShadow: (t) => t.custom.shadow.md }}>
+        <Box sx={{ position: "relative", overflow: "hidden", borderRadius: 1, p: { xs: 3, md: 4.5 }, color: "#fff", background: (t) => t.custom.gradients.hero, boxShadow: (t) => t.custom.shadow.md }}>
           <Box sx={{ position: "absolute", top: -80, right: -40, width: 280, height: 280, borderRadius: "50%", background: "rgba(255,255,255,.12)", animation: "ff-drift 12s ease-in-out infinite" }} />
           <Box sx={{ position: "absolute", bottom: -110, right: "26%", width: 220, height: 220, borderRadius: "50%", background: "rgba(99,102,241,.35)", filter: "blur(30px)", animation: "ff-float 10s ease-in-out infinite" }} />
           <Box sx={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 3, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -157,7 +157,7 @@ export default function Dashboard() {
               <EmptyState compact icon={ReceiptLongRoundedIcon} title="Nothing here yet" description="New expenses will appear in this feed." />
             ) : (
               data.recent.map((e) => (
-                <Box key={e.id} onClick={() => navigate(`/expense/${e.id}`)} sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.5, px: 1, mx: -1, borderRadius: 3, cursor: "pointer", transition: "background-color .15s", "&:hover": { bgcolor: "action.hover" } }}>
+                <Box key={e.id} onClick={() => navigate(`/expense/${e.id}`)} sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.5, px: 1, mx: -1, borderRadius: 1, cursor: "pointer", transition: "background-color .15s", "&:hover": { bgcolor: "action.hover" } }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography noWrap sx={{ fontWeight: 600 }}>{e.title}</Typography>
                     <Typography variant="caption" color="text.secondary">{approver && e.employee_name ? `${e.employee_name} · ` : ""}{e.category} · {timeAgo(e.created_at)}</Typography>

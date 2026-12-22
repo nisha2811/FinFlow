@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, CircularProgress, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import SaveAsRoundedIcon from "@mui/icons-material/SaveAsRounded";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
@@ -28,8 +28,6 @@ export default function CreateExpense() {
   const [form, setForm] = useState({ title: "", amount: "", currency: "INR", category: "", expense_date: "", description: "" });
   const [employeeId, setEmployeeId] = useState("");
   const [employees, setEmployees] = useState([]);
-  const [reports, setReports] = useState([]);
-  const [reportId, setReportId] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(null); // "submit" | "draft"
@@ -37,7 +35,6 @@ export default function CreateExpense() {
 
   useEffect(() => {
     if (onBehalf) api.get("/auth/employees").then((r) => setEmployees(r.data)).catch(() => toast.error("Could not load employees"));
-    else api.get("/expense-reports").then((r) => setReports(r.data.filter((x) => x.status === "DRAFT"))).catch(() => {});
   }, [onBehalf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = usePolicyCheck({ category: form.category, amount: form.amount, currency: form.currency, expenseDate: form.expense_date, employeeId: onBehalf ? employeeId : null, enabled: !onBehalf || Boolean(employeeId) });
@@ -59,7 +56,6 @@ export default function CreateExpense() {
     if (form.expense_date) body.append("expense_date", form.expense_date);
     if (onBehalf) body.append("employee_id", employeeId);
     if (asDraft) body.append("save_as_draft", "true");
-    if (reportId && asDraft) body.append("report_id", reportId);
     if (receipt) body.append("file", receipt);
 
     setSubmitting(asDraft ? "draft" : "submit");
@@ -94,17 +90,11 @@ export default function CreateExpense() {
           <Surface sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 2, fontSize: "1.05rem" }}>Receipt</Typography>
             <FileDropzone file={receipt} onChange={setReceipt} error={errors.receipt} onReject={(m) => setErrors((x) => ({ ...x, receipt: m }))} />
-            {!onBehalf && reports.length > 0 && (
-              <TextField select fullWidth size="small" label="Add to expense report (optional)" value={reportId} onChange={(e) => setReportId(e.target.value)} sx={{ mt: 2.5 }} helperText="Only applies when saving as a draft">
-                <MenuItem value="">None</MenuItem>
-                {reports.map((r) => <MenuItem key={r.id} value={r.id}>{r.title}</MenuItem>)}
-              </TextField>
-            )}
           </Surface>
           <Surface sx={{ p: 3, background: (t) => t.custom.gradients.hero, color: "#fff", border: 0 }}>
             <Typography variant="overline" sx={{ opacity: 0.8 }}>Summary</Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, my: 1.5 }}>
-              <Box sx={{ width: 46, height: 46, borderRadius: 3, display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,.18)" }}><Icon /></Box>
+              <Box sx={{ width: 46, height: 46, borderRadius: 1, display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,.18)" }}><Icon /></Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography noWrap sx={{ fontWeight: 700 }}>{form.title || "Untitled expense"}</Typography>
                 <Typography variant="body2" sx={{ opacity: 0.8 }}>{form.category || "No category"}</Typography>

@@ -64,7 +64,7 @@ export function ToastProvider({ children }) {
               >
                 <Box
                   role="status"
-                  sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, p: 1.75, pr: 1, borderRadius: 2, ...theme.custom.glass, background: theme.custom.dark ? "rgba(17,24,50,0.96)" : "rgba(255,255,255,0.96)", boxShadow: theme.custom.shadow.lg, borderLeft: "4px solid", borderLeftColor: color }}
+                  sx={{ display: "flex", alignItems: "flex-start", gap: 1.5, p: 1.75, pr: 1, borderRadius: 1, ...theme.custom.glass, background: theme.custom.dark ? "rgba(17,24,50,0.96)" : "rgba(255,255,255,0.96)", boxShadow: theme.custom.shadow.lg, borderLeft: "4px solid", borderLeftColor: color }}
                 >
                   <Icon sx={{ color, mt: "1px" }} fontSize="small" />
                   <Typography variant="body2" sx={{ flex: 1, fontWeight: 500, lineHeight: 1.5, pt: "1px" }}>{message}</Typography>

@@ -39,7 +39,7 @@ export default function StatCard({ label, value, icon: Icon, accent = "brand", c
             {hint && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, fontWeight: 500 }}>{hint}</Typography>}
           </Box>
           {Icon && (
-            <Box sx={{ width: 44, height: 44, borderRadius: 3, display: "grid", placeItems: "center", color: "#fff", flexShrink: 0, background: (t) => t.custom.gradients[tone.gradient], boxShadow: `0 10px 18px -8px ${alpha(tone.color, 0.8)}` }}>
+            <Box sx={{ width: 44, height: 44, borderRadius: 1, display: "grid", placeItems: "center", color: "#fff", flexShrink: 0, background: (t) => t.custom.gradients[tone.gradient], boxShadow: `0 10px 18px -8px ${alpha(tone.color, 0.8)}` }}>
               <Icon fontSize="small" />
             </Box>
           )}

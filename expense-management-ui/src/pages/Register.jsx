@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, ToggleButton, Typography } from "@mui/material";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import SupervisorAccountRoundedIcon from "@mui/icons-material/SupervisorAccountRounded";
 import { Link, useNavigate } from "react-router-dom";
@@ -49,23 +48,47 @@ export default function Register() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Start tracking expenses in under a minute."
+      subtitle="Create your account to submit and track company expenses."
       footer={<Typography color="text.secondary">Already registered? <MuiLink component={Link} to="/login" underline="hover" sx={{ fontWeight: 700 }}>Sign in</MuiLink></Typography>}
     >
       <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.25 }}>
         {error && <Alert severity="error">{error}</Alert>}
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
+        <Box>
+          <Typography variant="subtitle2" sx={{ mb: 1 }}>Choose your account type</Typography>
+          <Box role="group" aria-label="Account type" sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
           {ROLES.map(({ value, label, text, icon: Icon }) => {
             const active = form.role === value;
             return (
-              <Box key={value} role="radio" aria-checked={active} tabIndex={0} onClick={() => setForm((f) => ({ ...f, role: value }))} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setForm((f) => ({ ...f, role: value }))}
-                sx={{ cursor: "pointer", p: 1.75, borderRadius: 4, border: "1.5px solid", borderColor: active ? "primary.main" : "divider", bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.09) : "transparent"), transition: "all .2s", "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: "none", boxShadow: (t) => t.custom.ring } }}>
-                <Icon sx={{ color: active ? "primary.main" : "text.secondary" }} />
-                <Typography sx={{ fontWeight: 700 }}>{label}</Typography>
-                <Typography variant="caption" color="text.secondary">{text}</Typography>
-              </Box>
+              <ToggleButton
+                key={value}
+                value={value}
+                selected={active}
+                aria-label={label}
+                onClick={() => setForm((f) => ({ ...f, role: value }))}
+                sx={{
+                  minHeight: 86,
+                  p: 1.5,
+                  display: "flex",
+                  justifyContent: "flex-start",
+                  gap: 1.25,
+                  textAlign: "left",
+                  border: "1px solid",
+                  borderColor: active ? "primary.main" : "divider",
+                  color: "text.primary",
+                  "&.Mui-selected": { bgcolor: "action.selected", color: "primary.main" },
+                  "&.Mui-selected:hover": { bgcolor: "action.selected" },
+                  "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" },
+                }}
+              >
+                <Icon sx={{ color: active ? "primary.main" : "text.secondary", flexShrink: 0 }} />
+                <Box>
+                  <Typography sx={{ fontWeight: 700, textTransform: "none" }}>{label}</Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block", textTransform: "none", lineHeight: 1.35 }}>{text}</Typography>
+                </Box>
+              </ToggleButton>
             );
           })}
+          </Box>
         </Box>
         <TextField label="Full name" autoComplete="name" value={form.name} onChange={set("name")} error={!!errors.name} helperText={errors.name} fullWidth />
         <TextField label="Email address" type="email" autoComplete="email" value={form.email} onChange={set("email")} error={!!errors.email} helperText={errors.email} fullWidth />

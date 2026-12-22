@@ -12,7 +12,6 @@ Submit expenses with receipts, route them through a manager/admin approval workf
 | **Policies & budgets** | Per-claim limits that **flag** or **auto-reject**; monthly budgets for the company, a category, a team or an employee with progress bars and warnings; live "policy & budget impact" preview while filing |
 | **Approval workflow** | Amount-based routing (manager → admin above a threshold), **manager delegation** for leave, **auto-escalation** of overdue reviews, bulk approve/reject, request-more-info with a discussion thread ("Needs info" status) |
 | **Reimbursement** | `PAID` status with payment reference/date, bulk "mark paid", payroll batch export (Excel/CSV) |
-| **Expense reports** | Group drafts from a trip/project and submit them together |
 | **Drafts, multi-currency** | Save drafts; file in USD/EUR/GBP…; the exchange rate is frozen on each expense |
 | **Calculators** | Global calculator (basic, currency, GST & bill-split), budget planner (burn rate, safe daily spend, month-end projection, what-if), currency converter in the form |
 | **Analytics** | MoM / YoY comparison, department & cost-centre breakdown, click-to-drill-down charts, "email me this report" |

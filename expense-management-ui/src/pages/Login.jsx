@@ -60,7 +60,7 @@ export default function Login() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to manage your expenses and approvals."
+      subtitle="Sign in to submit expenses, review approvals and track reimbursement."
       footer={<Typography color="text.secondary">New to FinFlow? <MuiLink component={Link} to="/register" underline="hover" sx={{ fontWeight: 700 }}>Create an account</MuiLink></Typography>}
     >
       <Box component="form" onSubmit={submit} noValidate sx={{ display: "grid", gap: 2.5 }}>

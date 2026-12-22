@@ -22,7 +22,7 @@ export default function PageHeader({ title, subtitle, actions, crumbs = [], icon
       <Box sx={{ display: "flex", alignItems: { xs: "flex-start", md: "center" }, justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, minWidth: 0 }}>
           {Icon && (
-            <Box sx={{ width: 48, height: 48, borderRadius: 3.5, display: { xs: "none", sm: "grid" }, placeItems: "center", color: "#fff", background: (t) => t.custom.gradients.brand, boxShadow: (t) => `0 10px 20px -8px ${t.palette.primary.main}` }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: 1, display: { xs: "none", sm: "grid" }, placeItems: "center", color: "#fff", background: (t) => t.custom.gradients.brand, boxShadow: (t) => `0 10px 20px -8px ${t.palette.primary.main}` }}>
               <Icon />
             </Box>
           )}

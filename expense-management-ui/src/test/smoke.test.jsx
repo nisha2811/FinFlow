@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const expense = { id: "e1", title: "Client lunch", amount: 1250.5, original_amount: 15, currency: "USD", exchange_rate: 83.5, flags: [{ code: "POLICY_LIMIT", severity: "warning", message: "Meal cap exceeded" }], awaiting: "MANAGER", needs_admin: false, can_review: true, can_edit: true, can_pay: false, category: "Food", description: "Team lunch", status: "PENDING", has_receipt: false, employee_id: "u-emp", employee_name: "Eve Employee", employee_email: "eve@example.com", created_at: "2026-12-01T10:00:00", expense_date: "2026-11-30" };
@@ -27,8 +27,6 @@ const routes = (url) => {
   if (url.startsWith("/budgets")) return [budget];
   if (url.startsWith("/policies/check")) return { flags: expense.flags, impacts: [{ budget_id: "b1", label: "Food budget", amount: 50000, spent: 42000, after: 43250, remaining_after: 6750, exceeds: false }], blocked: false, needs_admin: true, admin_threshold: 25000, amount_inr: 30000 };
   if (url.startsWith("/policies")) return [{ id: "p1", name: "Meal cap", category: "Food", max_amount: 1500, action: "FLAG", is_active: true }];
-  if (url.startsWith("/expense-reports/")) return { id: "r1", title: "Mumbai trip", status: "DRAFT", owner_id: "u-emp", owner_name: "Eve", count: 1, total: 1250.5, expenses: [expense], created_at: "2026-12-01T10:00:00" };
-  if (url.startsWith("/expense-reports")) return [{ id: "r1", title: "Mumbai trip", status: "DRAFT", owner_id: "u-emp", owner_name: "Eve", count: 1, total: 1250.5, created_at: "2026-12-01T10:00:00" }];
   if (url.startsWith("/payments/summary")) return { unpaid_amount: 2000, unpaid_count: 1, paid_this_month_amount: 500, paid_this_month_count: 1 };
   if (url.startsWith("/settings/public")) return { categories: ["Food", "Travel"], exchange_rates: { INR: 1, USD: 83.5 }, admin_approval_threshold: 25000, escalation_days: 3, budget_warning_percent: 80 };
   if (url.startsWith("/settings")) return { categories: ["Food", "Travel"], exchange_rates: { INR: 1, USD: 83.5 }, admin_approval_threshold: 25000, escalation_days: 3, login_max_attempts: 5, login_lockout_minutes: 15, retention_days: 30, audit_retention_days: 0, budget_warning_percent: 80, digest_hour_utc: 4 };
@@ -83,13 +81,11 @@ const CASES = [
   ["ADMIN", "/payments", /Reimbursements/],
   ["ADMIN", "/settings", /Organisation-wide rules/],
   ["ADMIN", "/trash", /Trash/],
-  ["ADMIN", "/expense-reports", /Expense reports/],
   ["ADMIN", "/expense/e1", /Discussion/],
   ["MANAGER", "/profile", /Approval delegation/],
   ["MANAGER", "/budgets", /Budgets & policies/],
   ["EMPLOYEE", "/budgets", /Budgets & policies/],
-  ["EMPLOYEE", "/expense-reports", /Expense reports/],
-  ["EMPLOYEE", "/expense-reports/r1", /Mumbai trip/],
+  ["EMPLOYEE", "/expense-reports", /404/],
   ["EMPLOYEE", "/create-expense", /Save as draft/],
   ["MANAGER", "/dashboard", /Team overview/],
   ["MANAGER", "/my-employees", /My team/],
@@ -119,6 +115,32 @@ describe("login form", () => {
     expect(field).toHaveAttribute("type", "password");
     toggle.click();
     await waitFor(() => expect(field).toHaveAttribute("type", "text"));
+  });
+
+  describe("role-based navigation and account selection", () => {
+    it("shows employee links and keeps administration tools out of the employee menu", async () => {
+      mount("/dashboard", "EMPLOYEE");
+      const navigation = await screen.findByRole("navigation", { name: "Main", hidden: true });
+      expect(within(navigation).getByRole("link", { name: /My expenses/, hidden: true })).toBeInTheDocument();
+      expect(within(navigation).getByRole("link", { name: /New expense/, hidden: true })).toBeInTheDocument();
+      expect(within(navigation).queryByRole("link", { name: /Reimbursements/, hidden: true })).not.toBeInTheDocument();
+      expect(within(navigation).queryByRole("link", { name: /Expense reports/, hidden: true })).not.toBeInTheDocument();
+    });
+
+    it("places the desktop sidebar collapse control at the top and toggles it", async () => {
+      mount("/dashboard", "ADMIN");
+      const navigation = await screen.findByRole("navigation", { name: "Main", hidden: true });
+      const collapse = within(navigation.parentElement).getByRole("button", { name: "Collapse navigation", hidden: true });
+      fireEvent.click(collapse);
+      expect(within(navigation.parentElement).getByRole("button", { name: "Expand navigation", hidden: true })).toBeInTheDocument();
+    });
+
+    it("lets a registrant choose an account type with keyboard-accessible buttons", async () => {
+      mount("/register", "EMPLOYEE");
+      const manager = screen.getByRole("button", { name: "Manager" });
+      fireEvent.click(manager);
+      expect(manager).toHaveAttribute("aria-pressed", "true");
+    });
   });
 });
 

@@ -5,7 +5,7 @@ export default function Logo({ size = 40, withText = true, light = false, collap
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
       <Box
         sx={{
-          width: size, height: size, flexShrink: 0, borderRadius: `${size * 0.3}px`, display: "grid", placeItems: "center",
+          width: size, height: size, flexShrink: 0, borderRadius: 1, display: "grid", placeItems: "center",
           bgcolor: light ? "rgba(255,255,255,0.96)" : "background.paper",
           border: (t) => `1px solid ${t.palette.divider}`,
           boxShadow: (t) => t.custom.shadow.sm,

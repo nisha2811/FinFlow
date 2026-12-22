@@ -58,7 +58,7 @@ export default function ExpenseFormFields({ form, setForm, errors = {} }) {
             const active = form.category === c;
             return (
               <Box key={c} role="radio" aria-checked={active} tabIndex={0} onClick={() => setForm((f) => ({ ...f, category: c }))} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setForm((f) => ({ ...f, category: c }))}
-                sx={{ cursor: "pointer", p: 1.5, borderRadius: 3.5, textAlign: "center", border: "1.5px solid", borderColor: active ? "primary.main" : "divider", bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.1) : "transparent"), color: active ? "primary.main" : "text.secondary", transition: "all .2s", "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" }, "&:focus-visible": { outline: "none", boxShadow: (t) => t.custom.ring } }}>
+                sx={{ cursor: "pointer", p: 1.5, borderRadius: 1, textAlign: "center", border: "1.5px solid", borderColor: active ? "primary.main" : "divider", bgcolor: (t) => (active ? alpha(t.palette.primary.main, 0.1) : "transparent"), color: active ? "primary.main" : "text.secondary", transition: "all .2s", "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" }, "&:focus-visible": { outline: "none", boxShadow: (t) => t.custom.ring } }}>
                 <Icon sx={{ fontSize: 24 }} />
                 <Typography variant="caption" sx={{ display: "block", fontWeight: 700, mt: 0.25 }}>{c}</Typography>
               </Box>

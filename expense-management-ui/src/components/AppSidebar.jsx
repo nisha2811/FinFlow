@@ -11,7 +11,6 @@ import HistoryEduRoundedIcon from "@mui/icons-material/HistoryEduRounded";
 import ManageAccountsRoundedIcon from "@mui/icons-material/ManageAccountsRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
-import FolderCopyRoundedIcon from "@mui/icons-material/FolderCopyRounded";
 import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import DeleteSweepRoundedIcon from "@mui/icons-material/DeleteSweepRounded";
@@ -26,24 +25,74 @@ import Logo from "./Logo";
 import { ROLE_LABELS } from "../utils/constants";
 
 function menuFor(role) {
-  const items = [{ label: "Dashboard", icon: DashboardRoundedIcon, to: "/dashboard" }];
-  if (role === "EMPLOYEE") items.push({ label: "My Expenses", icon: ReceiptLongRoundedIcon, to: "/expenses" });
-  if (role === "ADMIN" || role === "MANAGER") items.push({ label: "Approvals", icon: FactCheckRoundedIcon, to: "/approvals" });
-  items.push({ label: "New Expense", icon: AddCircleRoundedIcon, to: "/create-expense" });
-  items.push({ label: "Expense Reports", icon: FolderCopyRoundedIcon, to: "/expense-reports" });
-  items.push({ label: "Budgets", icon: AccountBalanceWalletRoundedIcon, to: "/budgets" });
-  items.push({ label: "Analytics", icon: InsightsRoundedIcon, to: "/reports" });
-  if (role === "MANAGER") items.push({ label: "My Team", icon: PeopleAltRoundedIcon, to: "/my-employees" });
-  if (role === "ADMIN") {
-    items.push({ label: "Reimbursements", icon: PaymentsRoundedIcon, to: "/payments" });
-    items.push({ label: "Users", icon: PeopleAltRoundedIcon, to: "/user-management" });
-    items.push({ label: "Team Mapping", icon: Groups2RoundedIcon, to: "/team-assignments" });
-    items.push({ label: "Audit Log", icon: HistoryEduRoundedIcon, to: "/audit-logs" });
-    items.push({ label: "Trash", icon: DeleteSweepRoundedIcon, to: "/trash" });
-    items.push({ label: "Settings", icon: SettingsRoundedIcon, to: "/settings" });
+  const groups = [
+    { label: "Overview", items: [{ label: "Dashboard", icon: DashboardRoundedIcon, to: "/dashboard" }] },
+  ];
+
+  if (role === "EMPLOYEE") {
+    groups.push({
+      label: "My expenses",
+      items: [
+        { label: "My expenses", icon: ReceiptLongRoundedIcon, to: "/expenses" },
+        { label: "New expense", icon: AddCircleRoundedIcon, to: "/create-expense" },
+      ],
+    });
   }
-  items.push({ label: "Profile", icon: ManageAccountsRoundedIcon, to: "/profile" });
-  return items;
+
+  if (role === "MANAGER") {
+    groups.push({
+      label: "Team",
+      items: [
+        { label: "Approvals", icon: FactCheckRoundedIcon, to: "/approvals" },
+        { label: "My team", icon: PeopleAltRoundedIcon, to: "/my-employees" },
+        { label: "File for employee", icon: AddCircleRoundedIcon, to: "/create-expense" },
+      ],
+    });
+  }
+
+  if (role === "ADMIN") {
+    groups.push({
+      label: "Operations",
+      items: [
+        { label: "Approvals", icon: FactCheckRoundedIcon, to: "/approvals" },
+        { label: "File for employee", icon: AddCircleRoundedIcon, to: "/create-expense" },
+        { label: "Reimbursements", icon: PaymentsRoundedIcon, to: "/payments" },
+      ],
+    });
+    groups.push({
+      label: "People",
+      items: [
+        { label: "Users", icon: PeopleAltRoundedIcon, to: "/user-management" },
+        { label: "Team mapping", icon: Groups2RoundedIcon, to: "/team-assignments" },
+      ],
+    });
+  }
+
+  groups.push({
+    label: "Insights",
+    items: [
+      { label: "Budgets & policies", icon: AccountBalanceWalletRoundedIcon, to: "/budgets" },
+      { label: "Analytics", icon: InsightsRoundedIcon, to: "/reports" },
+    ],
+  });
+
+  if (role === "ADMIN") {
+    groups.push({
+      label: "Administration",
+      items: [
+        { label: "Audit log", icon: HistoryEduRoundedIcon, to: "/audit-logs" },
+        { label: "Trash", icon: DeleteSweepRoundedIcon, to: "/trash" },
+        { label: "Settings", icon: SettingsRoundedIcon, to: "/settings" },
+      ],
+    });
+  }
+
+  groups.push({
+    label: "Account",
+    items: [{ label: "Profile", icon: ManageAccountsRoundedIcon, to: "/profile" }],
+  });
+
+  return groups;
 }
 
 function NavItem({ item, collapsed, onNavigate }) {
@@ -64,7 +113,7 @@ function NavItem({ item, collapsed, onNavigate }) {
       }}
     >
       {active && (
-        <motion.div layoutId="nav-active" transition={{ type: "spring", stiffness: 420, damping: 36 }} style={{ position: "absolute", inset: 0, borderRadius: 10, zIndex: 0 }}>
+        <motion.div layoutId="nav-active" transition={{ type: "spring", stiffness: 420, damping: 36 }} style={{ position: "absolute", inset: 0, borderRadius: 8, zIndex: 0 }}>
           <Box sx={{ width: "100%", height: "100%", borderRadius: 1, bgcolor: (t) => alpha(t.palette.primary.main, 0.12), border: (t) => `1px solid ${alpha(t.palette.primary.main, 0.25)}` }} />
         </motion.div>
       )}
@@ -77,14 +126,42 @@ function NavItem({ item, collapsed, onNavigate }) {
 
 function SidebarBody({ collapsed, onToggle, onNavigate, showToggle }) {
   const { user, role, logout } = useAuth();
+  const groups = menuFor(role);
   return (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column", p: 2 }}>
-      <Box sx={{ px: collapsed ? 0 : 0.5, py: 1, mb: 2, display: "flex", justifyContent: collapsed ? "center" : "space-between", alignItems: "center" }}>
-        <Logo size={collapsed ? 44 : 42} collapsed={collapsed} />
+      <Box sx={{ px: collapsed ? 0 : 0.5, py: 1, mb: 2, display: "flex", flexDirection: collapsed ? "column" : "row", justifyContent: collapsed ? "center" : "space-between", alignItems: "center", gap: 1 }}>
+        {showToggle && collapsed && (
+          <Tooltip title={collapsed ? "Expand navigation" : "Collapse navigation"} placement="right">
+            <IconButton
+              onClick={onToggle}
+              aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+              size="small"
+              sx={{ flexShrink: 0, border: 1, borderColor: "divider" }}
+            >
+              {collapsed ? <ChevronRightRoundedIcon fontSize="small" /> : <ChevronLeftRoundedIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        )}
+        <Logo size={collapsed ? 40 : 42} collapsed={collapsed} />
+        {showToggle && !collapsed && (
+          <Tooltip title="Collapse navigation" placement="right">
+            <IconButton onClick={onToggle} aria-label="Collapse navigation" size="small" sx={{ flexShrink: 0, border: 1, borderColor: "divider" }}>
+              <ChevronLeftRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </Box>
-      <Typography variant="overline" color="text.disabled" sx={{ px: 1.75, mb: 1, display: collapsed ? "none" : "block", fontSize: 10.5 }}>Workspace</Typography>
       <Box component="nav" aria-label="Main" sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", mx: -0.5, px: 0.5 }}>
-        {menuFor(role).map((item) => <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
+        {groups.map((group) => (
+          <Box key={group.label} sx={{ mb: 1.25 }}>
+            {!collapsed && (
+              <Typography variant="overline" color="text.disabled" sx={{ display: "block", px: 1.75, mb: 0.5, mt: 1.5, fontSize: 10, lineHeight: 1.5 }}>
+                {group.label}
+              </Typography>
+            )}
+            {group.items.map((item) => <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
+          </Box>
+        ))}
       </Box>
       <Divider sx={{ my: 1.5 }} />
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, p: collapsed ? 0.5 : 1, justifyContent: collapsed ? "center" : "flex-start" }}>
@@ -101,11 +178,6 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showToggle }) {
           </IconButton>
         </Tooltip>
       </Box>
-      {showToggle && (
-        <IconButton onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} size="small" sx={{ alignSelf: collapsed ? "center" : "flex-end", mt: 1, border: 1, borderColor: "divider" }}>
-          {collapsed ? <ChevronRightRoundedIcon fontSize="small" /> : <ChevronLeftRoundedIcon fontSize="small" />}
-        </IconButton>
-      )}
     </Box>
   );
 }

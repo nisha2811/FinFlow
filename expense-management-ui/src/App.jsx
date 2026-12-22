@@ -24,8 +24,6 @@ const TeamAssignments = lazy(() => import("./pages/TeamAssignments"));
 const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const Budgets = lazy(() => import("./pages/Budgets"));
 const Payments = lazy(() => import("./pages/Payments"));
-const ExpenseReports = lazy(() => import("./pages/ExpenseReports"));
-const ExpenseReportDetail = lazy(() => import("./pages/ExpenseReportDetail"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Trash = lazy(() => import("./pages/Trash"));
 
@@ -52,8 +50,6 @@ export default function App() {
             <Route path="/expense/edit/:id" element={<EditExpense />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/budgets" element={<Budgets />} />
-            <Route path="/expense-reports" element={<ExpenseReports />} />
-            <Route path="/expense-reports/:id" element={<ExpenseReportDetail />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/approvals" element={<ProtectedRoute allowedRoles={APPROVERS}><Approvals /></ProtectedRoute>} />
             <Route path="/my-employees" element={<ProtectedRoute allowedRoles={["MANAGER"]}><MyEmployees /></ProtectedRoute>} />

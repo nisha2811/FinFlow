@@ -45,7 +45,7 @@ export default function FileDropzone({ file, onChange, error, onReject }) {
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); accept(e.dataTransfer.files?.[0]); }}
         sx={{
-          cursor: "pointer", borderRadius: 4, p: file ? 2 : 4, textAlign: "center", transition: "all .2s ease",
+          cursor: "pointer", borderRadius: 1, p: file ? 2 : 4, textAlign: "center", transition: "all .2s ease",
           border: "2px dashed", borderColor: error ? "error.main" : dragging ? "primary.main" : "divider",
           bgcolor: (t) => (dragging ? alpha(t.palette.primary.main, 0.08) : t.custom.surfaceAlt),
           "&:hover, &:focus-visible": { borderColor: "primary.main", outline: "none", bgcolor: (t) => alpha(t.palette.primary.main, 0.05) },
@@ -56,7 +56,7 @@ export default function FileDropzone({ file, onChange, error, onReject }) {
           {file ? (
             <motion.div key="file" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 2, textAlign: "left" }}>
-                <Box sx={{ width: 64, height: 64, borderRadius: 3, overflow: "hidden", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
+                <Box sx={{ width: 64, height: 64, borderRadius: 1, overflow: "hidden", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
                   {preview ? <Box component="img" src={preview} alt="Receipt preview" sx={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <PictureAsPdfRoundedIcon color="error" sx={{ fontSize: 32 }} />}
                 </Box>
                 <Box sx={{ minWidth: 0, flex: 1 }}>

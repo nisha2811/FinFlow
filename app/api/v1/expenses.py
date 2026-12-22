@@ -16,7 +16,7 @@ from app.core.time import utcnow
 from app.db.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.expense import Expense
-from app.models.misc import ExpenseComment, ExpenseReport
+from app.models.misc import ExpenseComment
 from app.models.user import User
 from app.schemas.expense import CommentRequest, ExpenseCreate
 from app.services import approval_service
@@ -157,7 +157,7 @@ def get_expenses(
     query = apply_filters(scoped_query(db, current_user, viewer), **filters.values)
     total = query.count()
     rows = (
-        apply_sort(query, sort_by, order).options(contains_eager(Expense.employee), joinedload(Expense.report))
+        apply_sort(query, sort_by, order).options(contains_eager(Expense.employee))
         .offset((page - 1) * limit).limit(limit).all()
     )
     return {"total": total, "page": page, "limit": limit, "pages": max(1, math.ceil(total / limit)),
@@ -181,7 +181,7 @@ def export_csv(filters: ExpenseFilters = Depends(), current_user: User = Depends
 @router.get("/trash")
 def trash(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     days = get_settings(db)["retention_days"]
-    rows = (db.query(Expense).options(joinedload(Expense.employee), joinedload(Expense.report))
+    rows = (db.query(Expense).options(joinedload(Expense.employee))
             .filter(Expense.deleted_at.isnot(None)).order_by(Expense.deleted_at.desc()).limit(200).all())
     return {"retention_days": days, "data": [serialize_expense(e) for e in rows]}
 
@@ -195,7 +195,6 @@ def create_expense_with_receipt(
     description: str = Form(""),
     expense_date: date | None = Form(None),
     employee_id: str | None = Form(None),
-    report_id: str | None = Form(None),
     save_as_draft: bool = Form(False),
     file: UploadFile | None = File(None),
     current_user: User = Depends(get_current_user),
@@ -216,12 +215,7 @@ def create_expense_with_receipt(
         raise HTTPException(status_code=403, detail="Employee is outside your team")
     if file is None and not save_as_draft:
         raise HTTPException(status_code=422, detail="A receipt is required")
-    if report_id:
-        report = db.get(ExpenseReport, report_id)
-        if not report or report.owner_id != employee.id or report.status != "DRAFT" or not save_as_draft:
-            raise HTTPException(status_code=422, detail="Drafts can only be added to your own open expense report")
-
-    expense = Expense(id=str(uuid.uuid4()), status="DRAFT", employee_id=employee.id, report_id=report_id or None)
+    expense = Expense(id=str(uuid.uuid4()), status="DRAFT", employee_id=employee.id)
     apply_fields(db, expense, data)
     if file is not None:
         expense.receipt_path, expense.receipt_filename = _save_receipt(file, expense.id)
